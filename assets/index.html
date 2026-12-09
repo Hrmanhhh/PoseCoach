@@ -6,54 +6,88 @@
 <title>PoseCoach</title>
 <meta name="claude:search" content="An exercise coach served by the Arduino UNO Q. The phone streams its camera to the board through Arduino IoT Remote; the board finds the pose, tells which exercise you are doing (squat, lunge, push-up, sit-up, jumping jack), counts and judges each rep and keeps per-exercise stats. This page only shows it.">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#eef6fb,#0b1726);--panel:light-dark(#fff,#12233a);--ink:light-dark(#10223a,#e8f1f8);--mute:light-dark(#53657a,#9fb3c6);--sky:#4fb3e8;--deep:light-dark(#1f7fb8,#7cc8f0);--bad:#ff7a1a;--line:light-dark(#d5e3ee,#24395a)}
+:root{color-scheme:light dark;
+  --bg:light-dark(#f5f7fa,#0a0d12);--panel:light-dark(#fff,#12161d);--sunk:light-dark(#f0f3f7,#1a1f28);
+  --ink:light-dark(#0f172a,#eef2f7);--mute:light-dark(#64748b,#8b97a8);--line:light-dark(#e6eaf0,#232a35);
+  --acc:light-dark(#2563eb,#60a5fa);--acc-soft:light-dark(#e8efff,#16233d);
+  --good:light-dark(#15803d,#4ade80);--good-soft:light-dark(#e8f7ee,#12261b);
+  --bad:light-dark(#c2410c,#fb923c);--bad-soft:light-dark(#fff1e8,#2c1a10);
+  --shadow:light-dark(0 1px 2px rgb(15 23 42/.04),0 0 #0000);
+  --r:16px;--font:"Inter","SF Pro Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-header{background:var(--sky);color:#10223a;padding:18px max(5vw,16px) 4px}
-h1{font:700 clamp(30px,4vw,44px)/1.05 Outfit,sans-serif;letter-spacing:-.02em;margin:0 0 4px}
-header p{margin:0 0 14px;max-width:62ch}
-main{padding:20px max(5vw,16px) 40px;max-width:1240px;margin:auto;display:grid;gap:20px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}
-@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
-.stage{position:relative;aspect-ratio:3/4;max-height:520px;margin:auto;background:#10223a;border-radius:10px;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);-webkit-font-smoothing:antialiased;overflow-x:clip}
+.wrap{max-width:1200px;margin:auto;padding:0 max(4vw,16px)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:22px;padding-bottom:6px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--acc);color:#fff;font-weight:800;font-size:17px;letter-spacing:-.04em}
+h1{font-size:20px;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.2}
+.tagline{margin:0;color:var(--mute);font-size:13.5px}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:6px 12px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.pill.live{color:var(--good)}.pill.live i{animation:pulse 1.6s infinite}
+.pill.wait{color:var(--acc)}
+@keyframes pulse{50%{opacity:.35}}
+main.wrap{padding-top:18px;padding-bottom:40px;display:grid;gap:18px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
+@media(max-width:860px){main.wrap{grid-template-columns:minmax(0,1fr)}.tagline{display:none}}
+.side{display:grid;gap:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--shadow)}
+.panel h2{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 10px;text-transform:uppercase;letter-spacing:.06em}
+.stage{position:relative;aspect-ratio:3/4;max-height:560px;margin:auto;background:#0b0f16;border-radius:12px;overflow:hidden}
 .stage #ov,.stage #video{position:absolute;inset:0;width:100%;height:100%}
 .stage #video{object-fit:fill}
-.qr img{display:block;width:180px;height:180px}
-.qr{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#fff;color:#10223a;text-align:center;padding:16px;font-size:14px}
+.qr{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:var(--panel);color:var(--ink);text-align:center;padding:24px;font-size:14px}
 .qr[hidden]{display:none}
-.qr b{font:700 18px Outfit,sans-serif}
-.stage .msg{position:absolute;inset:0;display:grid;place-items:end center;color:#fff;text-align:center;padding:20px;font-weight:600;text-shadow:0 1px 4px #000}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
-.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
-.note{font-size:14px;color:var(--mute);margin:10px 0 0}
-.log{list-style:none;margin:0;padding:0;max-height:430px;overflow:auto}
-.log li{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
-.log b{font:700 18px Outfit,sans-serif}
-.tag{font-size:13px;font-weight:600;padding:3px 9px;border-radius:99px;white-space:nowrap;background:color-mix(in srgb,var(--sky) 25%,transparent)}
-.tag.bad{background:color-mix(in srgb,var(--bad) 25%,transparent)}
-.empty{color:var(--mute);padding:14px 0}
-.log li.empty{display:block}
-.count{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center;margin-bottom:10px}
-.big{font:700 clamp(56px,9vw,96px)/1 Outfit,sans-serif}
-.big small{display:block;font:500 15px Inter,sans-serif;color:var(--mute)}
-.depth span{font-size:14px;color:var(--mute)}
-.meter{height:14px;background:var(--line);border-radius:7px;overflow:hidden;margin:6px 0 2px}.meter i{display:block;height:100%;background:var(--sky)}
-.now{display:inline-block;font:700 20px Outfit,sans-serif;padding:6px 14px;border-radius:99px;background:#10223a;color:#fff;margin-bottom:12px}
-.now.idle{background:var(--line);color:var(--mute)}
-table{width:100%;border-collapse:collapse;font-size:15px;margin:6px 0 14px}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
-th{font-size:13px;color:var(--mute);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-tr.on td{background:color-mix(in srgb,var(--sky) 15%,transparent);font-weight:600}
-.scroll{overflow-x:auto}
-.log li span small{display:block;color:var(--mute);font-size:13px}
+.qr b{font-weight:700}
+.qr > b{font-size:18px;letter-spacing:-.01em}
+.qr #qrCode{padding:12px;background:#fff;border-radius:14px;border:1px solid var(--line)}
+.qr img{display:block;width:180px;height:180px}
+.qr span{color:var(--mute);max-width:30ch}
+.qr #qrPass{font:600 13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);background:var(--sunk);padding:4px 10px;border-radius:8px}
+.qr #qrPass:empty{display:none}
+.stage .msg{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:8px 14px;border-radius:12px;background:rgb(10 13 18/.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;font-size:13.5px;font-weight:500;text-align:center;pointer-events:none}
+.stage .msg:empty{display:none}
+.note{font-size:13.5px;color:var(--mute);margin:12px 2px 0}
+.hero{display:grid;gap:14px}
+.hero-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.now{display:inline-flex;align-items:center;font-size:15px;font-weight:700;padding:6px 14px;border-radius:99px;background:var(--acc-soft);color:var(--acc)}
+.now.idle{background:var(--sunk);color:var(--mute)}
+.big{display:flex;align-items:baseline;gap:12px}
+.big #count{font-size:clamp(64px,9vw,104px);font-weight:800;line-height:.95;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.big small{font-size:15px;color:var(--mute);font-weight:500}
+.depth{display:grid;gap:6px}
+.depth span{font-size:13px;color:var(--mute);font-weight:500}
+.meter{height:10px;background:var(--sunk);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;border-radius:inherit;background:var(--acc);transition:width .15s linear}
+.btn{font:600 14px var(--font);min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--sunk)}
+.btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.scroll{overflow-x:auto;margin:0 -4px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+tbody tr:last-child td{border-bottom:0}
+th{font-size:12px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.on td{background:var(--acc-soft);font-weight:600}
+tr.on td:first-child{border-radius:8px 0 0 8px}tr.on td:last-child{border-radius:0 8px 8px 0}
+.log{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto}
+.log li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.log li:last-child{border-bottom:0}
+.log b{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--sunk);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.log li span{font-weight:600}
+.log li span small{display:block;color:var(--mute);font-size:12.5px;font-weight:400;margin-top:1px}
+.tag{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap;background:var(--good-soft);color:var(--good)}
+.tag.bad{background:var(--bad-soft);color:var(--bad)}
+.log li.empty{display:block;color:var(--mute);padding:16px 0;font-size:14px}
 </style>
 </head>
 <body>
-<header>
-  <h1>PoseCoach</h1>
-  <p>Just start moving. The UNO Q watches through your phone's camera, works out which exercise you are doing, counts every rep and says what to fix.</p>
-</header>
-<main>
+<header><div class="wrap">
+  <div class="brand"><div class="logo" aria-hidden="true">PC</div>
+    <div><h1>PoseCoach</h1><p class="tagline">Just start moving: it spots the exercise, counts every rep and says what to fix.</p></div></div>
+  <span class="pill" id="camState" role="status"><i></i><span>No camera</span></span>
+</div></header>
+<main class="wrap">
   <div class="panel">
     <div class="stage"><img id="video" alt="" hidden><canvas id="ov" width="480" height="640"></canvas>
       <div class="msg" id="camMsg"></div>
@@ -61,14 +95,21 @@ tr.on td{background:color-mix(in srgb,var(--sky) 15%,transparent);font-weight:60
         <span>Scan with the <b>Arduino IoT Remote</b> app, then choose "Stream phone camera to UNO Q".</span><span id="qrPass"></span></div></div>
     <p class="note" id="setup"></p>
   </div>
-  <div class="panel">
-    <div class="now idle" id="now" role="status">Waiting for you</div>
-    <div class="count"><div class="big"><span id="count">0</span><small id="sub">reps</small></div>
-      <div class="depth"><span>This rep</span><div class="meter"><i id="bar" style="width:0"></i></div></div></div>
-    <div class="scroll"><table><thead><tr><th>Exercise</th><th class="n">Reps</th><th class="n">Good</th><th class="n">Avg time</th><th>Main issue</th></tr></thead>
-      <tbody id="stats"></tbody></table></div>
-    <ul class="log" id="log"></ul>
-    <div class="row"><button class="btn" id="reset">Start over</button></div>
+  <div class="side">
+    <div class="panel hero">
+      <div class="hero-top"><div class="now idle" id="now" role="status">Waiting for you</div><button class="btn" id="reset">Start over</button></div>
+      <div class="big"><span id="count">0</span><small id="sub">reps</small></div>
+      <div class="depth"><span>This rep</span><div class="meter"><i id="bar" style="width:0"></i></div></div>
+    </div>
+    <div class="panel">
+      <h2>Exercises</h2>
+      <div class="scroll"><table><thead><tr><th>Exercise</th><th class="n">Reps</th><th class="n">Good</th><th class="n">Avg time</th><th>Main issue</th></tr></thead>
+        <tbody id="stats"></tbody></table></div>
+    </div>
+    <div class="panel">
+      <h2>Reps</h2>
+      <ul class="log" id="log"></ul>
+    </div>
   </div>
 </main>
 
@@ -102,8 +143,12 @@ function showVideo(on) {
   if (on) video.src = '/stream?' + Date.now(); else video.removeAttribute('src');
 }
 video.onerror = () => { video.hidden = true; video.removeAttribute('src'); };
+const CAM = {streaming: ['live', 'Camera live'], connected: ['wait', 'Phone connected'], paused: ['', 'Camera paused'], disconnected: ['', 'No camera']};
 function showCam(status) {
   cam = status;
+  const [cls, label] = CAM[status] || CAM.disconnected;
+  $('camState').className = 'pill ' + cls;
+  $('camState').lastElementChild.textContent = label;
   showVideo(status === 'streaming');
   $('qr').hidden = status === 'streaming' || status === 'connected';
   if (status !== 'streaming') { $('ov').getContext('2d').clearRect(0, 0, 480, 640); $('camMsg').textContent = status === 'paused' ? 'Phone camera paused.' : ''; }
@@ -123,7 +168,7 @@ ui.on_message('pose', p => {
   showVideo(true);
   const cv = $('ov'), cx = cv.getContext('2d');
   cx.clearRect(0, 0, cv.width, cv.height);
-  cx.lineWidth = 5; cx.lineCap = 'round'; cx.strokeStyle = p.seen ? '#4fb3e8' : '#ff7a1a';
+  cx.lineWidth = 5; cx.lineCap = 'round'; cx.strokeStyle = p.seen ? '#60a5fa' : '#fb923c';
   cx.shadowColor = 'rgba(0,0,0,.6)'; cx.shadowBlur = 4;
   for (const [a, b] of bones) if (p.pts[a][2] > .3 && p.pts[b][2] > .3) { cx.beginPath(); cx.moveTo(p.pts[a][0] * cv.width, p.pts[a][1] * cv.height); cx.lineTo(p.pts[b][0] * cv.width, p.pts[b][1] * cv.height); cx.stroke(); }
   const units = (exercises[p.active] || {}).units || {};
