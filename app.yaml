@@ -1,0 +1,6 @@
+name: Rep Counter
+description: Counts exercise reps with the Modulino Movement, flags shallow reps, and shows a live dashboard
+icon: 💪
+ports: []
+bricks:
+- arduino:web_ui: {}

@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FormCoach demo</title>
+<meta name="claude:search" content="A squat coach demo. Calibrate good reps with the camera, then work out with only the thigh sensor while a personal model flags shallow, rushed or wobbly reps. Shows a live thigh-angle gauge, rep log and set results.">
+<link rel="preconnect" href="https://fonts.gstatic.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a coach's tool, clear and encouraging
+   IDEA a gym whiteboard + a sensor readout: big rep count, one thigh dial
+   PICTURE the live thigh-angle dial (and camera view while calibrating)
+   COLOUR sky #4fb3e8 field, ink #10223a, orange #ff7a1a for bad reps, white panels
+   TYPE Outfit 700 for numbers and titles, Inter for text
+   LAYOUT laptop: picture left, rep log right; phone: title, picture, controls, log */
+:root{color-scheme:light dark;--bg:light-dark(#eef6fb,#0b1726);--panel:light-dark(#fff,#12233a);--ink:light-dark(#10223a,#e8f1f8);--mute:light-dark(#53657a,#9fb3c6);--sky:#4fb3e8;--deep:light-dark(#1f7fb8,#7cc8f0);--bad:#ff7a1a;--line:light-dark(#d5e3ee,#24395a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--sky);color:#10223a;padding:18px max(5vw,16px) 0}
+h1{font:700 clamp(30px,4vw,44px)/1.05 Outfit,sans-serif;letter-spacing:-.02em;margin:0 0 4px}
+header p{margin:0 0 14px;max-width:62ch}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{font:600 16px Inter,sans-serif;border:0;border-radius:10px 10px 0 0;padding:12px 18px;min-height:44px;background:rgba(255,255,255,.35);color:#10223a;cursor:pointer}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+nav button:focus-visible,.btn:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
+main{padding:20px max(5vw,16px) 40px;max-width:1240px;margin:auto}
+.view{display:none}.view.on{display:grid;gap:20px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+@media(max-width:820px){.view.on{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{font:700 22px/1.2 Outfit,sans-serif;margin:0 0 10px}
+.stage{position:relative;aspect-ratio:4/3;background:#10223a;border-radius:10px;overflow:hidden}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.stage .msg{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:20px;font-weight:600;text-shadow:0 1px 4px #000}
+.dial{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;margin-top:14px}
+.dial svg{width:100%;max-height:220px}
+.big{font:700 clamp(56px,9vw,96px)/1 Outfit,sans-serif;text-align:right}
+.big small{display:block;font:500 15px Inter,sans-serif;color:var(--mute)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.btn.main{background:#10223a;color:#fff;border-color:#10223a}
+:root[data-theme=dark] .btn.main{background:var(--sky);color:#10223a}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.main{background:var(--sky);color:#10223a}}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+.meter{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:6px 0 2px}.meter i{display:block;height:100%;background:var(--sky);transition:width .3s}
+.log{list-style:none;margin:0;padding:0;max-height:430px;overflow:auto}
+.log li{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.log b{font:700 18px Outfit,sans-serif}
+.tag{font-size:13px;font-weight:600;padding:3px 9px;border-radius:99px;white-space:nowrap;background:color-mix(in srgb,var(--sky) 25%,transparent)}
+.tag.bad{background:color-mix(in srgb,var(--bad) 25%,transparent)}
+.x{border:0;background:none;color:var(--mute);font-size:14px;text-decoration:underline;cursor:pointer;min-height:32px}
+.empty{color:var(--mute);padding:14px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.feed{list-style:none;padding:0;margin:0}.feed li{padding:10px 12px;border-left:4px solid var(--sky);background:color-mix(in srgb,var(--sky) 10%,transparent);border-radius:6px;margin-bottom:8px}
+.feed li.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.feed time{display:block;font-size:13px;color:var(--mute)}
+.limits{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px;margin-top:10px}
+.limits div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.limits span{display:block;font-size:13px;color:var(--mute)}.limits b{font:700 20px Outfit,sans-serif}
+.toast{position:fixed;right:16px;bottom:16px;max-width:min(360px,calc(100vw - 32px));background:#10223a;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);transform:translateY(150%);transition:transform .3s}
+.toast.on{transform:none}
+@media(prefers-reduced-motion:reduce){.toast,.meter i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>FormCoach</h1>
+  <p>Teach it your good squats once with the camera. After that the thigh sensor coaches you alone.</p>
+  <nav role="tablist">
+    <button role="tab" id="t-cal" aria-selected="true" data-v="cal">1. Calibrate</button>
+    <button role="tab" id="t-work" aria-selected="false" data-v="work">2. Workout</button>
+    <button role="tab" id="t-res" aria-selected="false" data-v="res">3. Results</button>
+  </nav>
+</header>
+<main>
+  <section class="view on" id="cal">
+    <div class="panel">
+      <h2>Camera check</h2>
+      <div class="stage"><video id="vid" playsinline muted></video><canvas id="ov"></canvas>
+        <div class="msg" id="camMsg">Stand side-on, about 2 m from the camera, so hips, knees and ankles are in view.</div></div>
+      <div class="dial"><svg id="dialCal" viewBox="0 0 220 130" aria-label="Thigh angle"></svg>
+        <div class="big"><span id="calCount">0</span><small>approved reps</small></div></div>
+      <div class="row">
+        <button class="btn main" id="camBtn">Start camera</button>
+        <button class="btn" id="simCamBtn">Simulate 10 reps</button>
+        <button class="btn" id="calReset">Start over</button>
+      </div>
+      <p class="note" id="camStatus">The camera model (MediaPipe Pose Full) runs in this browser. Video never leaves the device.</p>
+    </div>
+    <div class="panel">
+      <h2>Reps the camera saw</h2>
+      <div>Training set <span id="calProg">0 / 8</span><div class="meter"><i id="calBar" style="width:0"></i></div></div>
+      <ul class="log" id="calLog"><li class="empty">No reps yet. Start the camera or simulate a set.</li></ul>
+      <div class="row"><button class="btn main" id="trainBtn" disabled>Train my model</button></div>
+      <p class="note">A rep counts when the knee bends to 100° or less and the back leans under 45°. You can reject a rep the camera approved, but never approve one it failed.</p>
+      <div id="limits"></div>
+    </div>
+  </section>
+
+  <section class="view" id="work">
+    <div class="panel">
+      <h2>Sensor only</h2>
+      <div class="dial"><svg id="dialWork" viewBox="0 0 220 130" aria-label="Thigh angle"></svg>
+        <div class="big"><span id="workCount">0</span><small id="workSub">reps this set</small></div></div>
+      <div class="row">
+        <label for="mix">Set to simulate</label>
+        <select class="btn" id="mix"><option value="good">Mostly good form</option><option value="tired">Getting tired</option><option value="sloppy">Sloppy</option></select>
+        <button class="btn main" id="setBtn">Start set of 10</button>
+      </div>
+      <p class="note" id="workNote">Train your model on the Calibrate tab first.</p>
+    </div>
+    <div class="panel">
+      <h2>This set</h2>
+      <ul class="log" id="workLog"><li class="empty">Reps appear here as you do them.</li></ul>
+    </div>
+  </section>
+
+  <section class="view" id="res">
+    <div class="panel">
+      <h2>Sets</h2>
+      <div class="scroll"><table><thead><tr><th>Time</th><th class="n">Reps</th><th class="n">Good</th><th>Main issue</th></tr></thead><tbody id="setRows"><tr><td colspan="4" class="empty">No sets yet.</td></tr></tbody></table></div>
+    </div>
+    <div class="panel">
+      <h2>Notifications</h2>
+      <ul class="feed" id="feed"><li>Welcome. Calibrate first, then start a set.</li></ul>
+    </div>
+  </section>
+  <p class="note" id="mode">Demo mode: until the UNO Q arrives, the thigh sensor signal is simulated (from the camera's thigh angle while calibrating).</p>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script type="module">
+{
+const $ = id => document.getElementById(id);
+const GUARD = {minDepth: 60, minSecs: 1.0, maxSecs: 6, maxWobble: 6}; // fixed limits no personal model may relax
+const st = {calReps: [], model: null, sets: [], live: 0};
+// served by the UNO Q (python/formcoach.py answers /coach): the board runs the model, this page shows it.
+// Opened anywhere else: everything is simulated in the browser.
+const BOARD = await fetch('/coach').then(r => r.ok, () => false);
+const post = (url, body) => fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body ?? {})}).catch(() => {});
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+// ---- tabs
+for (const b of document.querySelectorAll('nav button')) b.onclick = () => {
+  for (const o of document.querySelectorAll('nav button')) o.setAttribute('aria-selected', o === b);
+  for (const v of document.querySelectorAll('.view')) v.classList.toggle('on', v.id === b.dataset.v);
+};
+
+// ---- dial: thigh angle 0 (standing) .. 120
+function dial(svg, deg, lim) {
+  const a = d => Math.PI - Math.min(d, 120) / 120 * Math.PI, P = d => [110 + 90 * Math.cos(a(d)), 115 - 90 * Math.sin(a(d))];
+  const arc = (d0, d1, c, w) => { const [x0, y0] = P(d0), [x1, y1] = P(d1); return `<path d="M${x0} ${y0}A90 90 0 0 1 ${x1} ${y1}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`; };
+  const [nx, ny] = P(deg);
+  svg.innerHTML = arc(0, 120, 'var(--line)', 14) + (lim ? arc(lim, 120, 'var(--sky)', 14) : '') + arc(0, Math.max(deg, .5), 'var(--deep)', 6)
+    + `<line x1="110" y1="115" x2="${nx}" y2="${ny}" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/><circle cx="110" cy="115" r="7" fill="var(--ink)"/>`
+    + `<text x="110" y="100" text-anchor="middle" font-family="Outfit" font-size="22" font-weight="700" fill="var(--ink)">${Math.round(deg)}°</text>`
+    + `<text x="16" y="128" font-size="12" fill="var(--mute)">stand</text><text x="204" y="128" text-anchor="end" font-size="12" fill="var(--mute)">deep</text>`;
+}
+dial($('dialCal'), 0); dial($('dialWork'), 0);
+
+// ---- rep segmenter on the thigh signal (same hysteresis as python/reps.py: down 45°, up 20°)
+function segmenter(onRep) {
+  let down = false, buf = [], t0 = 0, tLow = 0;
+  const feed = (t, deg, extra) => {
+    if (!down && deg <= 20) tLow = t; // rep time runs from leaving 20° until back under it
+    if (!down && deg > 45) { down = true; t0 = tLow; buf = []; }
+    if (down) buf.push({t, deg, ...extra});
+    if (down && deg < 20) {
+      down = false;
+      const d = buf.map(s => s.deg), dd = d.slice(2).map((v, i) => v - 2 * d[i + 1] + d[i]); // 2nd difference: shake, not the smooth dip
+      const wobble = Math.sqrt(dd.reduce((a, v) => a + v * v, 0) / Math.max(1, dd.length));
+      onRep({depth: Math.max(...d), secs: t - t0, wobble, samples: buf});
+    }
+  };
+  feed.reset = () => { down = false; buf = []; }; // drop a half-seen rep
+  return feed;
+}
+
+// ---- calibration (teacher = camera rules)
+function judgeCam(rep) {
+  const knee = Math.min(...rep.samples.map(s => s.knee ?? 180)), lean = Math.max(...rep.samples.map(s => s.lean ?? 0));
+  rep.knee = knee; rep.lean = lean;
+  rep.ok = knee <= 100 && lean < 45;
+  rep.why = knee > 100 ? 'Not deep enough' : lean >= 45 ? 'Leaning too far' : 'Good';
+  return rep;
+}
+const calFeed = segmenter(rep => { st.calReps.push(judgeCam(rep)); renderCal(); });
+function renderCal() {
+  const good = st.calReps.filter(r => r.ok && !r.rejected), last = st.calReps.slice(-10);
+  const lastOk = last.filter(r => r.ok && !r.rejected).length;
+  $('calCount').textContent = good.length;
+  $('calProg').textContent = `${Math.min(good.length, 8)} / 8`;
+  $('calBar').style.width = Math.min(100, good.length / 8 * 100) + '%';
+  const ready = good.length >= 8 && (last.length < 10 || lastOk >= 8);
+  $('trainBtn').disabled = !ready;
+  $('calLog').innerHTML = st.calReps.length ? st.calReps.map((r, i) => `<li><b>${i + 1}</b><span>${r.knee == null ? 'Legs not in view' : `Knee ${Math.round(r.knee)}°, lean ${Math.round(r.lean)}°`}, ${Number(r.secs).toFixed(1)} s</span>
+    <span>${r.rejected ? '<span class="tag bad">You rejected</span>' : r.ok ? `<span class="tag">Good</span> <button class="x" data-i="${i}">Reject</button>` : `<span class="tag bad">${esc(r.why)}</span>`}</span></li>`).reverse().join('')
+    : '<li class="empty">No reps yet. Start the camera or simulate a set.</li>';
+  if (good.length >= 8 && last.length >= 10 && lastOk < 8) $('camStatus').textContent = 'Too many failed reps lately. Rest, then do a few more clean ones.';
+}
+$('calLog').onclick = e => { const i = e.target.dataset.i; if (i == null) return;
+  if (BOARD) post('/reject?i=' + Number(i)); else { st.calReps[i].rejected = true; renderCal(); } };
+$('calReset').onclick = () => { if (BOARD) return post('/coach/reset'); st.calReps = []; st.model = null; showLimits(null); renderCal(); updWork(); };
+
+// ---- student: per-feature median and MAD -> personal limits, clamped by GUARD
+const med = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+function train() {
+  const g = st.calReps.filter(r => r.ok && !r.rejected), f = k => g.map(r => r[k]);
+  // robust spread (MAD), with a floor per feature: 10 near-identical reps would make limits too tight
+  const spread = (a, floor) => Math.max(1.4826 * med(a.map(v => Math.abs(v - med(a)))), floor * Math.abs(med(a)) + 0.01);
+  const d = f('depth'), s = f('secs'), w = f('wobble');
+  st.model = {
+    n: g.length,
+    minDepth: Math.max(GUARD.minDepth, med(d) - 3 * spread(d, .06)),
+    minSecs: Math.max(GUARD.minSecs, med(s) - 3 * spread(s, .1)),
+    maxWobble: Math.min(GUARD.maxWobble, med(w) + 3 * spread(w, .2)),
+    typDepth: med(d)
+  };
+  showLimits(st.model);
+  notify(`Model trained on ${st.model.n} good reps. You can put the phone away.`);
+  updWork();
+}
+function showLimits(m) {
+  $('limits').innerHTML = m ? `<h2 style="margin-top:16px">Your personal limits</h2><div class="limits">
+    <div><span>Thigh depth at least</span><b>${Math.round(m.minDepth)}°</b></div>
+    <div><span>Rep takes at least</span><b>${Number(m.minSecs).toFixed(1)} s</b></div>
+    <div><span>Wobble at most</span><b>${Number(m.maxWobble).toFixed(1)}°</b></div></div>
+    <p class="note">Learned from ${Number(m.n)} approved reps. Your usual depth is ${Math.round(m.typDepth)}°.</p>` : '';
+}
+$('trainBtn').onclick = () => BOARD ? post('/train') : train();
+function score(rep) {
+  const m = st.model, issues = [];
+  if (rep.depth < m.minDepth) issues.push('Too shallow');
+  if (rep.secs < m.minSecs) issues.push('Too fast');
+  if (rep.secs > GUARD.maxSecs) issues.push('Paused too long');
+  if (rep.wobble > m.maxWobble) issues.push('Wobbly');
+  return issues;
+}
+
+// ---- simulated thigh sensor: one rep = smooth dip, plus noise and optional wobble
+function simSet(reps, feed, onTick, done) {
+  // samples on a fixed 50 Hz clock (like the sketch's delay(20)) so a slow or hidden tab doesn't alias the wobble
+  let i = 0, ts = performance.now() / 1000, start = ts, cur = reps[0], phase = 0, deg = 2; // phase 0 rep, 1 rest
+  const step = () => {
+    if (!st.live) return;
+    for (const now = performance.now() / 1000; ts < now; ts += .02) {
+      const el = ts - start;
+      deg = 2;
+      if (phase === 0) {
+        const p = el / cur.secs;
+        if (p >= 1) { phase = 1; start = ts; }
+        else deg = cur.depth * Math.sin(Math.PI * p) ** 2 + cur.wobble * Math.sin(el * 40) * Math.sin(Math.PI * p);
+      } else if (el > 0.7) { if (++i >= reps.length) { feed(ts, 2, cur); onTick(2); return done(); } cur = reps[i]; phase = 0; start = ts; }
+      deg += (Math.random() - .5) * 1.5;
+      feed(ts, deg, cur);
+    }
+    onTick(deg);
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+const jit = (v, j) => v + (Math.random() - .5) * 2 * j;
+const goodRep = () => ({depth: jit(88, 5), secs: jit(2.2, .3), wobble: jit(1, .5), knee: jit(85, 6), lean: jit(28, 6)});
+
+$('simCamBtn').onclick = () => {
+  if (st.live) return;
+  const reps = Array.from({length: 10}, (_, i) => i === 6 ? {...goodRep(), depth: 58, knee: 118} : goodRep());
+  st.live = 1; $('simCamBtn').disabled = true;
+  $('camMsg').textContent = 'Simulated camera: 10 squats, one of them too shallow.';
+  simSet(reps, (t, deg, r) => calFeed(t, deg, {knee: 180 - (180 - r.knee) * Math.min(1, deg / r.depth), lean: r.lean * Math.min(1, deg / r.depth)}),
+    deg => dial($('dialCal'), deg), () => { st.live = 0; $('simCamBtn').disabled = false; });
+};
+
+// ---- workout
+function updWork() {
+  $('setBtn').disabled = !st.model;
+  $('workNote').textContent = BOARD
+    ? (st.model ? 'Phone not needed now. Just squat: a set ends when you stand still for 5 s.' : 'Not trained yet: reps are counted but not judged. Calibrate first for feedback.')
+    : st.model ? 'Phone not needed now. The sensor and your personal model judge each rep.' : 'Train your model on the Calibrate tab first.';
+  dial($('dialWork'), 0, st.model && st.model.minDepth);
+}
+function renderWork(done) {
+  $('workCount').textContent = done.length;
+  $('workLog').innerHTML = done.length ? done.map((r, i) => `<li><b>${i + 1}</b><span>Depth ${Math.round(r.depth)}°, ${Number(r.secs).toFixed(1)} s</span>${
+    r.issues == null ? '<span class="tag">Not judged</span>' : r.issues.length ? `<span class="tag bad">${esc(r.issues.join(', '))}</span>` : '<span class="tag">Good</span>'}</li>`).reverse().join('')
+    : '<li class="empty">Reps appear here as you do them.</li>';
+}
+function renderSets(sets) {
+  $('setRows').innerHTML = sets.length ? sets.map(s => `<tr><td>${new Date(s.time * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</td><td class="n">${Number(s.reps)}</td><td class="n">${s.good == null ? '–' : Number(s.good)}</td><td>${esc(s.top)}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="empty">No sets yet.</td></tr>';
+}
+updWork();
+const MIX = {
+  good: i => i === 7 ? {...goodRep(), depth: 62} : goodRep(),
+  tired: i => i < 5 ? goodRep() : {...goodRep(), depth: jit(70 - i * 2, 3), secs: jit(1.6, .2), wobble: jit(2 + i * .5, .5)},
+  sloppy: i => [{...goodRep(), secs: .9}, {...goodRep(), wobble: 9}, {...goodRep(), depth: 55}, goodRep()][i % 4]
+};
+$('setBtn').onclick = () => {
+  if (st.live || !st.model) return;
+  const plan = Array.from({length: 10}, (_, i) => MIX[$('mix').value](i)), done = [];
+  st.live = 1; $('setBtn').disabled = true; $('workSub').textContent = 'reps this set';
+  renderWork(done);
+  const feed = segmenter(rep => { rep.issues = score(rep); done.push(rep); renderWork(done); });
+  simSet(plan, feed, deg => dial($('dialWork'), deg, st.model.minDepth), () => {
+    st.live = 0; $('setBtn').disabled = false;
+    const good = done.filter(r => !r.issues.length).length, counts = {};
+    for (const r of done) for (const k of r.issues) counts[k] = (counts[k] || 0) + 1;
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    $('workSub').textContent = `${good} good`;
+    st.sets.unshift({time: Date.now() / 1000, reps: done.length, good, top: top ? `${top[0]} (${top[1]})` : 'None'});
+    renderSets(st.sets);
+    notify(`Set done: ${good} of ${done.length} good.${top ? ' Watch out: ' + top[0].toLowerCase() + '.' : ' Clean set!'}`, !!top && good < done.length * .8);
+  });
+};
+
+// ---- notifications (the board will push these to the website / phone)
+function notify(text, bad) {
+  const li = document.createElement('li'); if (bad) li.className = 'bad';
+  const tm = document.createElement('time'); tm.textContent = new Date().toLocaleTimeString();
+  li.append(tm, text); $('feed').prepend(li);
+  const t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3500);
+}
+
+// ---- real camera: MediaPipe Pose Full in the browser
+const ang = (a, b, c) => { const v1 = [a.x - b.x, a.y - b.y], v2 = [c.x - b.x, c.y - b.y];
+  return Math.acos((v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(...v1) * Math.hypot(...v2) || 1)) * 180 / Math.PI; };
+const vert = (top, bot) => Math.atan2(Math.abs(bot.x - top.x), Math.abs(bot.y - top.y)) * 180 / Math.PI; // 0 = vertical
+$('camBtn').onclick = async () => {
+  if (st.live) return;
+  const msg = $('camMsg'), vid = $('vid'), cv = $('ov'), cx = cv.getContext('2d');
+  try {
+    $('camBtn').disabled = true; msg.textContent = 'Loading pose model (about 9 MB)...';
+    const {PoseLandmarker, FilesetResolver, DrawingUtils} = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const fs = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const pose = await PoseLandmarker.createFromOptions(fs, {baseOptions: {modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task', delegate: 'GPU'}, runningMode: 'VIDEO', numPoses: 1});
+    vid.srcObject = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: 640, height: 480}});
+    await vid.play(); msg.textContent = ''; st.live = 1; $('simCamBtn').disabled = true;
+    const du = new DrawingUtils(cx);
+    let sent = 0;
+    const loop = () => {
+      if (!st.live) return;
+      cv.width = vid.videoWidth; cv.height = vid.videoHeight;
+      const now = performance.now(), r = pose.detectForVideo(vid, now);
+      cx.clearRect(0, 0, cv.width, cv.height);
+      const n = r.landmarks[0];
+      if (n) du.drawConnectors(n, PoseLandmarker.POSE_CONNECTIONS, {color: '#4fb3e8', lineWidth: 3});
+      // MediaPipe always returns all 33 points, guessing ones off screen: only trust frames where
+      // shoulder, hip, knee and ankle are inside the picture and confidently seen
+      const L = n && (n[25].visibility ?? 0) >= (n[26].visibility ?? 0) ? 0 : 1; // the side facing the camera
+      const seen = n && [11, 23, 25, 27].every(k => { const p = n[k + L]; return (p.visibility ?? 0) > .6 && p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1; });
+      const hint = seen ? '' : 'Step back: I need to see your hips, knees and ankles.';
+      if (msg.textContent !== hint) msg.textContent = hint;
+      let knee, lean, deg;
+      if (seen) {
+        const w = r.worldLandmarks[0], [sh, hip, kn, an] = [11, 23, 25, 27].map(k => w[k + L]);
+        knee = ang(hip, kn, an); lean = vert(sh, hip); deg = vert(hip, kn);
+      }
+      if (BOARD) { // the board pairs these with the Modulino's reps; the thigh angle comes from the sensor
+        if (now - sent > 100) { sent = now; post('/pose', seen ? {seen: true, knee, lean} : {seen: false}); }
+      } else if (!seen) calFeed.reset();
+      else {
+        deg += (Math.random() - .5) * 2; // no board: the camera's thigh angle stands in for the Modulino
+        calFeed(now / 1000, deg, {knee, lean});
+        dial($('dialCal'), deg);
+      }
+      requestAnimationFrame(loop);
+    };
+    loop();
+    $('camStatus').textContent = 'Camera on. Do slow, full squats side-on to the camera.';
+  } catch (e) {
+    $('camBtn').disabled = false;
+    msg.textContent = 'Camera could not start: ' + (e.message || e) + (BOARD ? '.' : '. Use "Simulate 10 reps" instead.');
+  }
+};
+
+// ---- board mode: poll the model running on the UNO Q and show it
+if (BOARD) {
+  for (const id of ['simCamBtn', 'mix', 'setBtn']) $(id).hidden = true;
+  document.querySelector('label[for=mix]').hidden = true;
+  $('mode').textContent = 'Live: thigh angle from the Modulino on the UNO Q. The board judges reps and trains your model; this page only shows it.';
+  const seen = {};
+  const changed = (k, v) => { const j = JSON.stringify(v); if (seen[k] === j) return false; seen[k] = j; return true; }; // re-render only on change, so Reject clicks aren't lost
+  let newest = null;
+  const apply = s => {
+    dial($('dialCal'), s.angle);
+    if (changed('cal', s.cal)) { st.calReps = s.cal; renderCal(); }
+    const m = s.model && {n: s.model.n, minDepth: s.model.min_depth, minSecs: s.model.min_secs, maxWobble: s.model.max_wobble, typDepth: s.model.typ_depth};
+    if (changed('model', m)) { st.model = m; showLimits(m); updWork(); }
+    dial($('dialWork'), s.angle, st.model && st.model.minDepth);
+    if (changed('work', [s.set_reps, s.in_set])) {
+      renderWork(s.set_reps);
+      const g = s.sets[0] && s.sets[0].good;
+      $('workSub').textContent = s.in_set || !s.set_reps.length ? 'reps this set' : g == null ? 'reps last set' : `${g} good last set`;
+    }
+    if (changed('sets', s.sets)) renderSets(s.sets);
+    if (changed('feed', s.feed)) {
+      $('feed').replaceChildren(...s.feed.map(f => { const li = document.createElement('li'), tm = document.createElement('time');
+        if (f.bad) li.className = 'bad'; tm.textContent = new Date(f.time * 1000).toLocaleTimeString(); li.append(tm, f.text); return li; }));
+      const top = s.feed[0];
+      if (top && newest !== null && top.time > newest) { const t = $('toast'); t.textContent = top.text; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3500); }
+      newest = top ? top.time : 0;
+    }
+  };
+  const poll = async () => {
+    try { apply(await (await fetch('/coach')).json()); } catch (e) { /* board busy or restarting: try again */ }
+    setTimeout(poll, 250);
+  };
+  poll();
+}
+}
+</script>
+</body>
+</html>

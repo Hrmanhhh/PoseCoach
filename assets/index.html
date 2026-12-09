@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rep Counter</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #111; color: #eee; margin: 0; padding: 24px; text-align: center; }
+  h1 { font-size: 1.1rem; font-weight: 500; color: #aaa; margin: 0 0 8px; }
+  #reps { font-size: 9rem; font-weight: 700; line-height: 1; }
+  #status { color: #aaa; min-height: 1.5em; margin: 8px 0 16px; }
+  .meter { position: relative; height: 18px; max-width: 480px; margin: 0 auto; background: #333; border-radius: 9px; overflow: hidden; }
+  #fill { height: 100%; width: 0; background: #3b82f6; transition: width .15s; }
+  #target { position: absolute; top: 0; bottom: 0; width: 2px; background: #eee; }
+  button { margin: 20px 0; padding: 10px 28px; font-size: 1rem; border: 0; border-radius: 8px; background: #eee; color: #111; cursor: pointer; }
+  table { margin: 0 auto; border-collapse: collapse; min-width: 280px; }
+  th, td { padding: 6px 14px; border-bottom: 1px solid #333; }
+  th { color: #aaa; font-weight: 500; }
+  .partial { color: #f59e0b; }
+  .good { color: #22c55e; }
+</style>
+</head>
+<body>
+  <h1>Rep Counter</h1>
+  <div id="reps">0</div>
+  <div id="status">Connecting…</div>
+  <div class="meter" aria-label="Current depth"><div id="fill"></div><div id="target"></div></div>
+  <button id="reset">Reset &amp; recalibrate</button>
+  <table>
+    <thead><tr><th>Rep</th><th>Depth</th><th>Time</th><th>Form</th></tr></thead>
+    <tbody id="history"></tbody>
+  </table>
+<script>
+  const $ = id => document.getElementById(id);
+  const MAX_DEG = 120;  // meter scale
+
+  async function poll() {
+    try {
+      const s = await (await fetch("/state")).json();
+      $("reps").textContent = s.reps;
+      $("status").textContent = s.calibrating
+        ? "Hold still in your start position…"
+        : `Current angle ${s.angle}° · target ${s.target}°`;
+      $("fill").style.width = Math.min(100, s.angle / MAX_DEG * 100) + "%";
+      $("target").style.left = (s.target / MAX_DEG * 100) + "%";
+      const first = s.reps - s.history.length + 1;
+      $("history").innerHTML = s.history.map((r, i) =>
+        `<tr><td>${first + i}</td><td>${r.depth}°</td><td>${r.secs}s</td>` +
+        `<td class="${r.partial ? "partial" : "good"}">${r.partial ? "Go deeper" : "Good"}</td></tr>`
+      ).reverse().join("");
+    } catch (e) {
+      $("status").textContent = "Waiting for the board…";
+    }
+  }
+
+  $("reset").onclick = () => fetch("/reset", { method: "POST" });
+  setInterval(poll, 200);
+  poll();
+</script>
+</body>
+</html>
