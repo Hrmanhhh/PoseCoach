@@ -127,7 +127,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
       <ul class="feed" id="feed"><li>Welcome. Calibrate first, then start a set.</li></ul>
     </div>
   </section>
-  <p class="note" id="mode">Demo mode: until the UNO Q arrives, the thigh sensor signal is simulated (from the camera's thigh angle while calibrating).</p>
+  <p class="note">Demo mode: until the UNO Q arrives, the thigh sensor signal is simulated (from the camera's thigh angle while calibrating).</p>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
@@ -136,11 +136,6 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
 const $ = id => document.getElementById(id);
 const GUARD = {minDepth: 60, minSecs: 1.0, maxSecs: 6, maxWobble: 6}; // fixed limits no personal model may relax
 const st = {calReps: [], model: null, sets: [], live: 0};
-// served by the UNO Q (python/formcoach.py answers /coach): the board runs the model, this page shows it.
-// Opened anywhere else: everything is simulated in the browser.
-const BOARD = await fetch('/coach').then(r => r.ok, () => false);
-const post = (url, body) => fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body ?? {})}).catch(() => {});
-const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // ---- tabs
 for (const b of document.querySelectorAll('nav button')) b.onclick = () => {
@@ -195,14 +190,13 @@ function renderCal() {
   $('calBar').style.width = Math.min(100, good.length / 8 * 100) + '%';
   const ready = good.length >= 8 && (last.length < 10 || lastOk >= 8);
   $('trainBtn').disabled = !ready;
-  $('calLog').innerHTML = st.calReps.length ? st.calReps.map((r, i) => `<li><b>${i + 1}</b><span>${r.knee == null ? 'Legs not in view' : `Knee ${Math.round(r.knee)}°, lean ${Math.round(r.lean)}°`}, ${Number(r.secs).toFixed(1)} s</span>
-    <span>${r.rejected ? '<span class="tag bad">You rejected</span>' : r.ok ? `<span class="tag">Good</span> <button class="x" data-i="${i}">Reject</button>` : `<span class="tag bad">${esc(r.why)}</span>`}</span></li>`).reverse().join('')
+  $('calLog').innerHTML = st.calReps.length ? st.calReps.map((r, i) => `<li><b>${i + 1}</b><span>Knee ${Math.round(r.knee)}°, lean ${Math.round(r.lean)}°, ${r.secs.toFixed(1)} s</span>
+    <span>${r.rejected ? '<span class="tag bad">You rejected</span>' : r.ok ? `<span class="tag">Good</span> <button class="x" data-i="${i}">Reject</button>` : `<span class="tag bad">${r.why}</span>`}</span></li>`).reverse().join('')
     : '<li class="empty">No reps yet. Start the camera or simulate a set.</li>';
   if (good.length >= 8 && last.length >= 10 && lastOk < 8) $('camStatus').textContent = 'Too many failed reps lately. Rest, then do a few more clean ones.';
 }
-$('calLog').onclick = e => { const i = e.target.dataset.i; if (i == null) return;
-  if (BOARD) post('/reject?i=' + Number(i)); else { st.calReps[i].rejected = true; renderCal(); } };
-$('calReset').onclick = () => { if (BOARD) return post('/coach/reset'); st.calReps = []; st.model = null; showLimits(null); renderCal(); updWork(); };
+$('calLog').onclick = e => { const i = e.target.dataset.i; if (i != null) { st.calReps[i].rejected = true; renderCal(); } };
+$('calReset').onclick = () => { st.calReps = []; st.model = null; $('limits').innerHTML = ''; renderCal(); updWork(); };
 
 // ---- student: per-feature median and MAD -> personal limits, clamped by GUARD
 const med = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -218,18 +212,16 @@ function train() {
     maxWobble: Math.min(GUARD.maxWobble, med(w) + 3 * spread(w, .2)),
     typDepth: med(d)
   };
-  showLimits(st.model);
-  notify(`Model trained on ${st.model.n} good reps. You can put the phone away.`);
+  const m = st.model;
+  $('limits').innerHTML = `<h2 style="margin-top:16px">Your personal limits</h2><div class="limits">
+    <div><span>Thigh depth at least</span><b>${Math.round(m.minDepth)}°</b></div>
+    <div><span>Rep takes at least</span><b>${m.minSecs.toFixed(1)} s</b></div>
+    <div><span>Wobble at most</span><b>${m.maxWobble.toFixed(1)}°</b></div></div>
+    <p class="note">Learned from ${m.n} approved reps. Your usual depth is ${Math.round(m.typDepth)}°.</p>`;
+  notify(`Model trained on ${m.n} good reps. You can put the phone away.`);
   updWork();
 }
-function showLimits(m) {
-  $('limits').innerHTML = m ? `<h2 style="margin-top:16px">Your personal limits</h2><div class="limits">
-    <div><span>Thigh depth at least</span><b>${Math.round(m.minDepth)}°</b></div>
-    <div><span>Rep takes at least</span><b>${Number(m.minSecs).toFixed(1)} s</b></div>
-    <div><span>Wobble at most</span><b>${Number(m.maxWobble).toFixed(1)}°</b></div></div>
-    <p class="note">Learned from ${Number(m.n)} approved reps. Your usual depth is ${Math.round(m.typDepth)}°.</p>` : '';
-}
-$('trainBtn').onclick = () => BOARD ? post('/train') : train();
+$('trainBtn').onclick = train;
 function score(rep) {
   const m = st.model, issues = [];
   if (rep.depth < m.minDepth) issues.push('Too shallow');
@@ -276,20 +268,8 @@ $('simCamBtn').onclick = () => {
 // ---- workout
 function updWork() {
   $('setBtn').disabled = !st.model;
-  $('workNote').textContent = BOARD
-    ? (st.model ? 'Phone not needed now. Just squat: a set ends when you stand still for 5 s.' : 'Not trained yet: reps are counted but not judged. Calibrate first for feedback.')
-    : st.model ? 'Phone not needed now. The sensor and your personal model judge each rep.' : 'Train your model on the Calibrate tab first.';
+  $('workNote').textContent = st.model ? 'Phone not needed now. The sensor and your personal model judge each rep.' : 'Train your model on the Calibrate tab first.';
   dial($('dialWork'), 0, st.model && st.model.minDepth);
-}
-function renderWork(done) {
-  $('workCount').textContent = done.length;
-  $('workLog').innerHTML = done.length ? done.map((r, i) => `<li><b>${i + 1}</b><span>Depth ${Math.round(r.depth)}°, ${Number(r.secs).toFixed(1)} s</span>${
-    r.issues == null ? '<span class="tag">Not judged</span>' : r.issues.length ? `<span class="tag bad">${esc(r.issues.join(', '))}</span>` : '<span class="tag">Good</span>'}</li>`).reverse().join('')
-    : '<li class="empty">Reps appear here as you do them.</li>';
-}
-function renderSets(sets) {
-  $('setRows').innerHTML = sets.length ? sets.map(s => `<tr><td>${new Date(s.time * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</td><td class="n">${Number(s.reps)}</td><td class="n">${s.good == null ? '–' : Number(s.good)}</td><td>${esc(s.top)}</td></tr>`).join('')
-    : '<tr><td colspan="4" class="empty">No sets yet.</td></tr>';
 }
 updWork();
 const MIX = {
@@ -300,17 +280,21 @@ const MIX = {
 $('setBtn').onclick = () => {
   if (st.live || !st.model) return;
   const plan = Array.from({length: 10}, (_, i) => MIX[$('mix').value](i)), done = [];
-  st.live = 1; $('setBtn').disabled = true; $('workSub').textContent = 'reps this set';
-  renderWork(done);
-  const feed = segmenter(rep => { rep.issues = score(rep); done.push(rep); renderWork(done); });
+  st.live = 1; $('setBtn').disabled = true; $('workCount').textContent = 0; $('workSub').textContent = 'reps this set';
+  $('workLog').innerHTML = '<li class="empty">Reps appear here as you do them.</li>';
+  const feed = segmenter(rep => {
+    rep.issues = score(rep); done.push(rep);
+    $('workCount').textContent = done.length;
+    $('workLog').innerHTML = done.map((r, i) => `<li><b>${i + 1}</b><span>Depth ${Math.round(r.depth)}°, ${r.secs.toFixed(1)} s</span>${r.issues.length ? `<span class="tag bad">${r.issues.join(', ')}</span>` : '<span class="tag">Good</span>'}</li>`).reverse().join('');
+  });
   simSet(plan, feed, deg => dial($('dialWork'), deg, st.model.minDepth), () => {
     st.live = 0; $('setBtn').disabled = false;
     const good = done.filter(r => !r.issues.length).length, counts = {};
     for (const r of done) for (const k of r.issues) counts[k] = (counts[k] || 0) + 1;
     const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
     $('workSub').textContent = `${good} good`;
-    st.sets.unshift({time: Date.now() / 1000, reps: done.length, good, top: top ? `${top[0]} (${top[1]})` : 'None'});
-    renderSets(st.sets);
+    st.sets.unshift({time: new Date(), reps: done.length, good, top: top ? `${top[0]} (${top[1]})` : 'None'});
+    $('setRows').innerHTML = st.sets.map(s => `<tr><td>${s.time.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</td><td class="n">${s.reps}</td><td class="n">${s.good}</td><td>${s.top}</td></tr>`).join('');
     notify(`Set done: ${good} of ${done.length} good.${top ? ' Watch out: ' + top[0].toLowerCase() + '.' : ' Clean set!'}`, !!top && good < done.length * .8);
   });
 };
@@ -338,7 +322,6 @@ $('camBtn').onclick = async () => {
     vid.srcObject = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: 640, height: 480}});
     await vid.play(); msg.textContent = ''; st.live = 1; $('simCamBtn').disabled = true;
     const du = new DrawingUtils(cx);
-    let sent = 0;
     const loop = () => {
       if (!st.live) return;
       cv.width = vid.videoWidth; cv.height = vid.videoHeight;
@@ -352,17 +335,12 @@ $('camBtn').onclick = async () => {
       const seen = n && [11, 23, 25, 27].every(k => { const p = n[k + L]; return (p.visibility ?? 0) > .6 && p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1; });
       const hint = seen ? '' : 'Step back: I need to see your hips, knees and ankles.';
       if (msg.textContent !== hint) msg.textContent = hint;
-      let knee, lean, deg;
-      if (seen) {
-        const w = r.worldLandmarks[0], [sh, hip, kn, an] = [11, 23, 25, 27].map(k => w[k + L]);
-        knee = ang(hip, kn, an); lean = vert(sh, hip); deg = vert(hip, kn);
-      }
-      if (BOARD) { // the board pairs these with the Modulino's reps; the thigh angle comes from the sensor
-        if (now - sent > 100) { sent = now; post('/pose', seen ? {seen: true, knee, lean} : {seen: false}); }
-      } else if (!seen) calFeed.reset();
+      if (!seen) calFeed.reset();
       else {
-        deg += (Math.random() - .5) * 2; // no board: the camera's thigh angle stands in for the Modulino
-        calFeed(now / 1000, deg, {knee, lean});
+        const w = r.worldLandmarks[0];
+        const [sh, hip, kn, an] = [11, 23, 25, 27].map(k => w[k + L]);
+        const deg = vert(hip, kn) + (Math.random() - .5) * 2; // camera thigh angle stands in for the Modulino until the board arrives
+        calFeed(now / 1000, deg, {knee: ang(hip, kn, an), lean: vert(sh, hip)});
         dial($('dialCal'), deg);
       }
       requestAnimationFrame(loop);
@@ -371,44 +349,9 @@ $('camBtn').onclick = async () => {
     $('camStatus').textContent = 'Camera on. Do slow, full squats side-on to the camera.';
   } catch (e) {
     $('camBtn').disabled = false;
-    msg.textContent = 'Camera could not start: ' + (e.message || e) + (BOARD ? '.' : '. Use "Simulate 10 reps" instead.');
+    msg.textContent = 'Camera could not start: ' + (e.message || e) + '. Use "Simulate 10 reps" instead.';
   }
 };
-
-// ---- board mode: poll the model running on the UNO Q and show it
-if (BOARD) {
-  for (const id of ['simCamBtn', 'mix', 'setBtn']) $(id).hidden = true;
-  document.querySelector('label[for=mix]').hidden = true;
-  $('mode').textContent = 'Live: thigh angle from the Modulino on the UNO Q. The board judges reps and trains your model; this page only shows it.';
-  const seen = {};
-  const changed = (k, v) => { const j = JSON.stringify(v); if (seen[k] === j) return false; seen[k] = j; return true; }; // re-render only on change, so Reject clicks aren't lost
-  let newest = null;
-  const apply = s => {
-    dial($('dialCal'), s.angle);
-    if (changed('cal', s.cal)) { st.calReps = s.cal; renderCal(); }
-    const m = s.model && {n: s.model.n, minDepth: s.model.min_depth, minSecs: s.model.min_secs, maxWobble: s.model.max_wobble, typDepth: s.model.typ_depth};
-    if (changed('model', m)) { st.model = m; showLimits(m); updWork(); }
-    dial($('dialWork'), s.angle, st.model && st.model.minDepth);
-    if (changed('work', [s.set_reps, s.in_set])) {
-      renderWork(s.set_reps);
-      const g = s.sets[0] && s.sets[0].good;
-      $('workSub').textContent = s.in_set || !s.set_reps.length ? 'reps this set' : g == null ? 'reps last set' : `${g} good last set`;
-    }
-    if (changed('sets', s.sets)) renderSets(s.sets);
-    if (changed('feed', s.feed)) {
-      $('feed').replaceChildren(...s.feed.map(f => { const li = document.createElement('li'), tm = document.createElement('time');
-        if (f.bad) li.className = 'bad'; tm.textContent = new Date(f.time * 1000).toLocaleTimeString(); li.append(tm, f.text); return li; }));
-      const top = s.feed[0];
-      if (top && newest !== null && top.time > newest) { const t = $('toast'); t.textContent = top.text; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3500); }
-      newest = top ? top.time : 0;
-    }
-  };
-  const poll = async () => {
-    try { apply(await (await fetch('/coach')).json()); } catch (e) { /* board busy or restarting: try again */ }
-    setTimeout(poll, 250);
-  };
-  poll();
-}
 }
 </script>
 </body>

@@ -22,7 +22,6 @@ class RepCounter:
         self.reps = 0
         self.history = []   # one dict per rep: depth (deg), secs, partial
         self.angle = 0.0
-        self.raw_angle = 0.0  # unfiltered: keeps the shake that the low-pass removes (FormCoach's wobble)
         self._g = None      # filtered gravity vector
         self._rest = None   # gravity direction at the start position
         self._calib = []
@@ -43,7 +42,6 @@ class RepCounter:
 
         self._g = [g + ALPHA * (v - g) for g, v in zip(self._g, (x, y, z))]
         self.angle = _angle(self._g, self._rest)
-        self.raw_angle = _angle((x, y, z), self._rest)
 
         if self._down_at is None:
             if self.angle > DOWN_DEG:
