@@ -181,7 +181,7 @@ ui.on_message('pose', p => {
   for (const [a, b] of bones) if (p.pts[a][2] > .3 && p.pts[b][2] > .3) { cx.beginPath(); cx.moveTo(p.pts[a][0] * cv.width, p.pts[a][1] * cv.height); cx.lineTo(p.pts[b][0] * cv.width, p.pts[b][1] * cv.height); cx.stroke(); }
   const units = (exercises[p.active] || {}).units || {};
   const hint = !p.active ? 'Get into position: I\'ll work out the exercise.'
-    : p.seen ? Object.entries(p.values || {}).map(([k, v]) => unit(k, v, units[k] || '')).join(', ') + ` · ${p.fps} fps on the board`
+    : p.seen ? Object.entries(p.values || {}).map(([k, v]) => unit(k, v, units[k] || '')).join(', ') + ` · ${p.fps} fps on the board` + (p.ms ? ` (${p.ms[0]} + ${p.ms[1]} ms)` : '')
     : 'Step back: I can\'t see all the joints this exercise needs.';
   if ($('camMsg').textContent !== hint) $('camMsg').textContent = hint;
 });

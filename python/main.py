@@ -2,7 +2,6 @@ import secrets
 import threading
 import time
 
-import cv2
 from arduino.app_utils import App, Bridge
 from arduino.app_bricks.web_ui import WebUI
 from arduino.app_peripherals.camera import WebSocketCamera
@@ -76,7 +75,7 @@ def capture_step():
 
 
 def pose_step(frame, t):
-    body = model.detect(cv2.cvtColor(frame, cv2.COLOR_BGRA2RGB if frame.ndim == 3 and frame.shape[2] == 4 else cv2.COLOR_BGR2RGB))
+    body = model.detect(frame)
     now = coach.on_frame(t, body)
     show_on_matrix()
     fps["n"] += 1
@@ -84,6 +83,7 @@ def pose_step(frame, t):
         fps["value"] = round(fps["n"] / (t - fps["t0"]), 1)
         fps["n"], fps["t0"] = 0, t
     ui.send_message("pose", {"pts": [[round(x, 3), round(y, 3), round(s, 2)] for x, y, s in body.kp], "fps": fps["value"],
+                             "ms": [round(m) for m in model.ms],
                              "seen": now["seen"], "active": now["active"],
                              "values": {k: round(v, 1) for k, v in now.items() if k not in ("seen", "active")}})
 
