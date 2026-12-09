@@ -1,17 +1,8 @@
-"""Counts and judges the reps of one exercise from camera frames, whatever the exercise.
-
-No Arduino or model imports: tested on a PC (tests/test_repcounter.py).
-
-Each frame gives a Body (or None when nobody was found, or when the coach says the frame is not
-this exercise). The exercise's signal, low-passed, finds the reps: one starts when it passes `start`
-and ends when it comes back under `end`. Each check is measured on every frame of the rep, and its
-worst value decides good or bad. Not thread-safe: the Coach holds the lock.
-"""
 from exercises import EXERCISES
 
-SEEN_SHARE = .6   # share of a rep's frames that must show the exercise's joints
-SMOOTH = .5       # low-pass on the signal, against keypoint jitter
-LOST_SECS = 1.0   # out of view this long drops a half-seen rep
+SEEN_SHARE = .6
+SMOOTH = .5
+LOST_SECS = 1.0
 
 
 class RepCounter:
@@ -26,17 +17,14 @@ class RepCounter:
 
     @property
     def progress(self):
-        """How far into a rep, 1 = a full rep."""
         return min(1.5, max(0.0, self.signal / self.exercise.full))
 
     def on_frame(self, t, body):
-        """One camera result (seconds, board clock). Returns this frame's values
-        {"seen", <check label>: value, ...} and "rep" when a rep just ended."""
         ex = self.exercise
         s = ex.side(body) if body else None
         if body is None or not ex.seen(body, s):
             if self._seen_at is not None and t - self._seen_at > LOST_SECS:
-                self._down, self._seen_at = False, None  # gone too long: forget the rep in progress
+                self._down, self._seen_at = False, None
                 self.signal = 0.0
             elif self._down:
                 self._frames.append(None)
@@ -48,7 +36,7 @@ class RepCounter:
         out = {"seen": True, **values}
         if not self._down:
             if self.signal <= ex.end:
-                self._t_low = t  # rep time runs from leaving `end` until back under it
+                self._t_low = t
             if self.signal > ex.start:
                 self._down, self._t0, self._frames, self._peak = True, self._t_low, [], 0.0
         if self._down:

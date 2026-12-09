@@ -1,12 +1,8 @@
-// PoseCoach LED matrix: Python (camera pose on the board) sends the rep count and the depth bar.
-// Bottom row = how far into the current rep; full row = a full rep.
-
 #include <Arduino_RouterBridge.h>
 #include <Arduino_LED_Matrix.h>
 
 const int W = 13, H = 8;
 
-// 3x5 digits, one row per byte, bit 2 = left pixel
 const uint8_t FONT[10][5] = {
   {7,5,5,5,7}, {2,6,2,2,7}, {7,1,7,4,7}, {7,1,7,1,7}, {5,5,7,1,1},
   {7,4,7,1,7}, {7,4,7,5,7}, {7,1,1,1,1}, {7,5,7,5,7}, {7,5,7,1,7},
@@ -14,7 +10,6 @@ const uint8_t FONT[10][5] = {
 
 Arduino_LED_Matrix matrix;
 
-// Set by Python over the Bridge (Bridge thread), drawn in loop()
 volatile int reps = 0, bar = 0;
 volatile bool dirty = true;
 
@@ -40,7 +35,7 @@ void draw() {
 void setup() {
   Bridge.begin();
   matrix.begin();
-  matrix.setGrayscaleBits(3);  // brightness 0..7
+  matrix.setGrayscaleBits(3);
   Bridge.provide("show", show);
 }
 

@@ -6,12 +6,6 @@
 <title>PoseCoach</title>
 <meta name="claude:search" content="An exercise coach served by the Arduino UNO Q. The phone streams its camera to the board through Arduino IoT Remote; the board finds the pose, tells which exercise you are doing (squat, lunge, push-up, sit-up, jumping jack), counts and judges each rep and keeps per-exercise stats. This page only shows it.">
 <style>
-/* VOICE everyday: a coach's tool, clear and encouraging
-   IDEA a gym whiteboard + a camera readout: big rep count beside what the camera sees
-   PICTURE the camera picture with the skeleton the board found on top, live
-   COLOUR sky #4fb3e8 field, ink #10223a, orange #ff7a1a for bad reps, white panels
-   TYPE Outfit 700 for numbers and titles, Inter for text
-   LAYOUT laptop: camera left; exercise now, count, stats table and rep log right; phone: stacked */
 :root{color-scheme:light dark;--bg:light-dark(#eef6fb,#0b1726);--panel:light-dark(#fff,#12233a);--ink:light-dark(#10223a,#e8f1f8);--mute:light-dark(#53657a,#9fb3c6);--sky:#4fb3e8;--deep:light-dark(#1f7fb8,#7cc8f0);--bad:#ff7a1a;--line:light-dark(#d5e3ee,#24395a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -24,7 +18,7 @@ main{padding:20px max(5vw,16px) 40px;max-width:1240px;margin:auto;display:grid;g
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
 .stage{position:relative;aspect-ratio:3/4;max-height:520px;margin:auto;background:#10223a;border-radius:10px;overflow:hidden}
 .stage canvas,.stage img{position:absolute;inset:0;width:100%;height:100%}
-.stage img{object-fit:fill}  /* the keypoints are in 0..1 of the camera frame: stretch it to the stage like them */
+.stage img{object-fit:fill}
 .qr{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#fff;color:#10223a;text-align:center;padding:16px;font-size:14px}
 .qr[hidden]{display:none}
 .qr b{font:700 18px Outfit,sans-serif}
@@ -81,7 +75,6 @@ tr.on td{background:color-mix(in srgb,var(--sky) 15%,transparent);font-weight:60
 <script src="libs/qrcode.min.js"></script>
 <script src="libs/arduino.js"></script>
 <script>
-// The UNO Q does all the work (python/main.py, coach.py, exercises.py). This page only shows it.
 {
 const $ = id => document.getElementById(id);
 const post = url => fetch(url, {method: 'POST'}).catch(() => {});
@@ -90,7 +83,6 @@ const unit = (k, v, u) => `${esc(k)} ${u === '°' ? Math.round(v) + '°' : (+v).
 const EMPTY = '<li class="empty">No reps yet. Connect the phone and start: squats, lunges, push-ups, sit-ups or jumping jacks.</li>';
 const GENERAL = 'Phone: about 2 to 3 m away, side-on for squats, lunges, push-ups and sit-ups, facing you for jumping jacks.';
 
-// ---- the exercise the board says you are doing
 let exercises = {}, active = null;
 function showActive(key) {
   active = key;
@@ -100,17 +92,15 @@ function showActive(key) {
   $('setup').textContent = e ? 'Phone: ' + e.setup : GENERAL;
 }
 
-// ---- phone camera: pairing QR and the skeleton the board found
 const ui = new WebUI();
 let bones = [], cam = 'disconnected';
-// the camera picture: an MJPEG stream from the board, opened while the phone streams
 const video = $('video');
 function showVideo(on) {
   if (on === !video.hidden) return;
   video.hidden = !on;
   if (on) video.src = '/stream?' + Date.now(); else video.removeAttribute('src');
 }
-video.onerror = () => { video.hidden = true; video.removeAttribute('src'); };  // the next pose message opens it again
+video.onerror = () => { video.hidden = true; video.removeAttribute('src'); };
 function showCam(status) {
   cam = status;
   showVideo(status === 'streaming');
@@ -142,7 +132,6 @@ ui.on_message('pose', p => {
   if ($('camMsg').textContent !== hint) $('camMsg').textContent = hint;
 });
 
-// ---- reps and stats: state from the board
 let last = null;
 const apply = s => {
   $('bar').style.width = Math.min(100, s.progress * 100) + '%';
@@ -162,7 +151,7 @@ const apply = s => {
 $('reset').onclick = () => post('/coach/reset');
 $('setup').textContent = GENERAL;
 const poll = async () => {
-  try { apply(await (await fetch('/coach')).json()); } catch (e) { /* board busy or restarting: try again */ }
+  try { apply(await (await fetch('/coach')).json()); } catch (e) {}
   setTimeout(poll, 300);
 };
 poll();

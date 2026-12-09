@@ -1,26 +1,17 @@
-"""The coach: tells which exercise you are doing, counts its reps and keeps the stats.
-
-No Arduino or model imports: tested on a PC (tests/test_coach.py).
-
-Every frame is classified by posture (exercises.classify). The exercise most frames of the last
-second agree on becomes the active one. Only its counter gets the frames, all of them, since the
-posture changes within a rep (the top of a sit-up looks like standing); the others see nobody, so a
-rep half-done when you switch is dropped. Each exercise keeps its own count and stats.
-"""
 import collections
 import threading
 
 from exercises import EXERCISES, classify
 from repcounter import RepCounter
 
-VOTE_FRAMES = 9   # about one second at the board's ~9 fps
-VOTE_MIN = 5      # frames out of VOTE_FRAMES an exercise needs to become active
-KEEP = 50         # reps kept for the page's log
+VOTE_FRAMES = 9
+VOTE_MIN = 5
+KEEP = 50
 
 
 class Coach:
     def __init__(self):
-        self.lock = threading.Lock()  # frames come from the camera loop, state() from the web server
+        self.lock = threading.Lock()
         self._clear()
 
     def _clear(self):
@@ -28,7 +19,7 @@ class Coach:
         self.active = None
         self.log = []
         self._votes = collections.deque(maxlen=VOTE_FRAMES)
-        self._secs = collections.Counter()   # total rep time per exercise
+        self._secs = collections.Counter()
         self._issues = {k: collections.Counter() for k in EXERCISES}
 
     def reset(self):
@@ -45,7 +36,6 @@ class Coach:
         return self.counters[self.active].progress if self.active else 0.0
 
     def on_frame(self, t, body):
-        """One camera result (seconds, board clock). Returns {"seen", "active", <check label>: value}."""
         with self.lock:
             now = classify(body)
             self._votes.append(now.key if now else None)
@@ -93,6 +83,5 @@ class Coach:
 
 
 def catalog():
-    """The exercises the coach knows, for the page."""
     return [{"key": e.key, "name": e.name, "setup": e.setup, "units": {c.label: c.unit for c in e.checks}}
             for e in EXERCISES.values()]

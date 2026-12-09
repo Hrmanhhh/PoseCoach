@@ -2,6 +2,6 @@ name: PoseCoach
 description: Exercise coach from the phone camera alone. It tells squats, lunges, push-ups, sit-ups and jumping jacks apart, counts and judges each rep and keeps stats
 icon: 💪
 ports:
-  - 8080  # phone camera stream (WebSocketCamera)
+  - 8080
 bricks:
 - arduino:web_ui: {}

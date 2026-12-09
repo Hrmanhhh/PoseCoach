@@ -1,3 +1,1 @@
-# MoveNet Lightning runs on the board with LiteRT (python/posecam.py).
-# Not MediaPipe: its Python 3.13 ARM builds need ARMv8.2, the UNO Q's Cortex-A53 is ARMv8.0.
 ai-edge-litert==2.4.1

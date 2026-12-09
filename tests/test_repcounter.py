@@ -1,4 +1,3 @@
-"""Run from the project folder:  python tests/test_repcounter.py"""
 import unittest
 
 import synth
@@ -31,7 +30,7 @@ class RepCounterTest(unittest.TestCase):
         self.assertEqual(self.cam.reps[0]["why"], "Good")
 
     def test_rep_mostly_out_of_view(self):
-        self.cam.squat(drop=range(8, 15))  # 7 frames in a row mid-rep, under LOST_SECS
+        self.cam.squat(drop=range(8, 15))
         self.assertEqual(self.cam.reps[0]["why"], "Camera lost you")
 
     def test_gone_for_a_second_drops_the_rep(self):
@@ -70,7 +69,7 @@ class RepCounterTest(unittest.TestCase):
         self.cam = Cam(self.counter)
         self.cam.situp()
         self.cam.situp(rise=48)
-        self.cam.situp(rise=30)  # not up far enough to be a rep
+        self.cam.situp(rise=30)
         self.assertEqual([r["why"] for r in self.cam.reps], ["Good", "Come up higher"])
 
     def test_start_over(self):

@@ -1,8 +1,3 @@
-"""Run from the project folder:  python tests/test_coach.py
-
-The coach gets frames with no exercise chosen: it must tell squats, push-ups and jumping jacks apart
-by posture, count each and keep their stats.
-"""
 import unittest
 
 import synth
@@ -19,7 +14,7 @@ class CoachTest(unittest.TestCase):
         return {s["key"]: s for s in self.coach.state()["stats"]}
 
     def test_finds_the_exercise_and_counts_it(self):
-        self.cam.hold(synth.squat(thigh=3, knee=178, lean=3), 1)  # stand side-on: getting ready
+        self.cam.hold(synth.squat(thigh=3, knee=178, lean=3), 1)
         self.assertEqual(self.coach.active, "squat")
         for _ in range(3):
             self.cam.squat()
@@ -27,7 +22,6 @@ class CoachTest(unittest.TestCase):
         self.assertEqual((s["active"], s["count"], s["good"]), ("squat", 3, 3))
 
     def test_a_whole_workout(self):
-        """Squats, push-ups, sit-ups, lunges, then jumping jacks facing the camera, with no pick."""
         self.cam.hold(synth.squat(thigh=3, knee=178, lean=3), 1)
         self.cam.squat()
         self.cam.squat(knee=120)

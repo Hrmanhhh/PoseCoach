@@ -1,8 +1,3 @@
-"""Run from the project folder:  python tests/test_exercises.py
-
-Each exercise on synthetic poses: the signal is ~0 at rest and reaches `full` at the bottom of a
-rep, and each check passes a good rep and fails the fault it is meant to catch.
-"""
 import unittest
 
 import synth
@@ -70,11 +65,11 @@ class ExercisesTest(unittest.TestCase):
                           (synth.lunge(0), "lunge"), (synth.lunge(0.15), "lunge"), (synth.situp(0), "situp"), (synth.situp(70), "situp")]:
             self.assertEqual(getattr(classify(body), "key", None), key)
         self.assertIsNone(classify(None))
-        self.assertIsNone(classify(synth.make({"hip": (0.5, 0.5)})))  # too little in view
+        self.assertIsNone(classify(synth.make({"hip": (0.5, 0.5)})))
 
     def test_side_exercise_needs_only_one_side(self):
-        self.assertFalse(JUMPING_JACK.seen(synth.squat(), "left_"))  # one side only: not enough for a front view
-        self.assertFalse(LUNGE.seen(synth.squat(), "left_"))         # needs both legs
+        self.assertFalse(JUMPING_JACK.seen(synth.squat(), "left_"))
+        self.assertFalse(LUNGE.seen(synth.squat(), "left_"))
 
 
 if __name__ == "__main__":
