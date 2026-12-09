@@ -80,10 +80,10 @@ tr.on td:first-child{border-radius:8px 0 0 8px}tr.on td:last-child{border-radius
 .tag{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap;background:var(--good-soft);color:var(--good)}
 .tag.bad{background:var(--bad-soft);color:var(--bad)}
 @media(min-width:861px){
-  main.wrap{padding-bottom:20px}
-  .side{height:calc(100dvh - 112px);min-height:480px;grid-template-rows:auto auto minmax(160px,1fr)}
+  main.wrap{padding-bottom:20px;align-items:stretch}
+  .side{grid-template-rows:auto auto minmax(160px,1fr)}
   .side>.panel:last-child{display:flex;flex-direction:column;min-height:0}
-  .side .log{max-height:none;flex:1;min-height:0}
+  .side .log{max-height:none;flex:1;min-height:0;contain:size}
 }
 .log li.empty{display:block;color:var(--mute);padding:16px 0;font-size:14px}
 </style>
@@ -109,8 +109,7 @@ tr.on td:first-child{border-radius:8px 0 0 8px}tr.on td:last-child{border-radius
         <div class="depth"><span>This rep</span><div class="meter"><i id="bar" style="width:0"></i></div></div></div>
       <button class="btn" id="reset">Start over</button>
     </div>
-    <div class="panel">
-      <h2>Exercises</h2>
+    <div class="panel" aria-label="Exercises">
       <div class="scroll"><table><thead><tr><th>Exercise</th><th class="n">Reps</th><th class="n">Good</th><th class="n">Avg time</th><th>Main issue</th></tr></thead>
         <tbody id="stats"></tbody></table></div>
     </div>
