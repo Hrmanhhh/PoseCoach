@@ -1,5 +1,5 @@
-name: Rep Counter
-description: Squat form coach. The phone camera (Arduino IoT Remote) and the Modulino Movement feed the board, which finds the pose, trains a personal model and scores every rep
+name: PoseCoach
+description: Squat coach from the phone camera alone. The board finds your pose, counts reps, learns your good squats and judges every rep
 icon: 💪
 ports:
   - 8080  # phone camera stream (WebSocketCamera)

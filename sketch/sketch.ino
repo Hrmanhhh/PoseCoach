@@ -1,10 +1,8 @@
-// Rep Counter for Arduino UNO Q + Modulino Movement
-// Streams the accelerometer to Python (which counts reps) and shows the count on the LED matrix.
+// PoseCoach LED matrix: Python (camera pose on the board) sends the rep count and the depth bar.
 // Bottom row = how deep the current rep is; full row = target depth reached.
 
 #include <Arduino_RouterBridge.h>
 #include <Arduino_LED_Matrix.h>
-#include <Arduino_Modulino.h>
 
 const int W = 13, H = 8;
 
@@ -15,8 +13,6 @@ const uint8_t FONT[10][5] = {
 };
 
 Arduino_LED_Matrix matrix;
-ModulinoMovement movement;
-bool sensorOk = false;
 
 // Set by Python over the Bridge (Bridge thread), drawn in loop()
 volatile int reps = 0, bar = 0;
@@ -45,21 +41,10 @@ void setup() {
   Bridge.begin();
   matrix.begin();
   matrix.setGrayscaleBits(3);  // brightness 0..7
-  Modulino.begin(Wire1);  // UNO Q's Qwiic connector is on Wire1 (as in Arduino's accelerometer example)
-  sensorOk = movement.begin();
   Bridge.provide("show", show);
 }
 
 void loop() {
-  if (!sensorOk) {  // Modulino not found: blink an X so it's obvious at a glance
-    uint8_t f[W * H] = {0};
-    if ((millis() / 500) % 2)
-      for (int i = 0; i < H; i++) { f[i * W + 2 + i] = 7; f[i * W + 10 - i] = 7; }
-    matrix.draw(f);
-    delay(50);
-    return;
-  }
-  if (movement.update()) Bridge.notify("accel", movement.getX(), movement.getY(), movement.getZ());
   if (dirty) { dirty = false; draw(); }
-  delay(20);  // ~50 Hz, matches the Python filter settings
+  delay(20);
 }

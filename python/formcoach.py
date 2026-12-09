@@ -1,13 +1,16 @@
-"""FormCoach: the camera teaches once, then the thigh sensor coaches alone.
+"""FormCoach: squat coaching from the phone camera alone.
 
 No Arduino imports, so it can be tested on a PC (tests/test_formcoach.py).
 
-- Calibration rep: a sensor rep during which the phone camera sent pose frames. The camera's rule
-  (knee bends to KNEE_MAX or less, back leans under LEAN_MAX) decides good or bad.
-- Training: the sensor features (depth, time, wobble) of the good calibration reps give personal
-  limits: median +/- 3 robust spreads (MAD), never looser than the fixed GUARD limits.
-- Workout rep: a sensor rep with no camera; scored against the personal limits. A set ends after
-  SET_GAP seconds standing still.
+Every camera frame gives the thigh angle (0 standing, ~90 thigh level), the knee bend and the back
+lean (python/posecam.py). Reps are found in the thigh angle (down past DOWN_DEG, back under UP_DEG).
+
+- Calibration rep (no model yet): the camera's rule (knee bends to KNEE_MAX or less, back leans under
+  LEAN_MAX) decides good or bad.
+- Training: the depth, time and wobble of the good calibration reps give personal limits:
+  median +/- 3 robust spreads (MAD), never looser than the fixed GUARD limits.
+- Workout rep (model trained): scored against the personal limits. A set ends after SET_GAP seconds
+  standing. "Start over" forgets the model and goes back to calibrating.
 """
 import json
 import math
@@ -16,13 +19,15 @@ import threading
 import time
 from statistics import median
 
-DOWN_DEG, UP_DEG = 45, 20          # thigh angle that starts / ends a rep (same as reps.py)
+DOWN_DEG, UP_DEG = 45, 20          # thigh angle that starts / ends a rep
 KNEE_MAX, LEAN_MAX = 100, 45       # the camera's rule for a good squat (degrees)
 MIN_GOOD, WINDOW, WINDOW_OK = 8, 10, 8  # train on >= 8 good reps, and 8 of the last 10 must be good
-GUARD = {"min_depth": 60, "min_secs": 1.0, "max_secs": 6.0, "max_wobble": 6.0}  # fixed safety limits
+GUARD = {"min_depth": 60, "min_secs": 1.0, "max_secs": 6.0, "max_wobble": 12.0}  # fixed safety limits (wobble: camera at ~9 fps, to tune on real data)
 FLOOR = {"depth": .06, "secs": .1, "wobble": .2}  # min spread as a share of the median: near-identical reps would make limits too tight
 SET_GAP = 5.0                      # standing still this long after a rep ends the set
 SEEN_SHARE = .6                    # share of camera frames during a rep that must show the legs
+SMOOTH = .5                        # low-pass on the camera thigh angle for counting (raw kept for wobble)
+LOST_SECS = 1.0                    # legs out of view this long drops a half-seen rep
 
 
 class Segmenter:
@@ -83,6 +88,8 @@ class FormCoach:
         self.lock = threading.Lock()
         self.seg = Segmenter()
         self.angle = 0.0
+        self.count = 0    # reps seen since the app started (LED matrix)
+        self.seen_at = None
         self.poses = []   # (t, seen, knee, lean) from the phone, last 30 s
         self.cal = []     # calibration reps
         self.model = None
@@ -92,8 +99,21 @@ class FormCoach:
         self._load()
 
     # ---- inputs
+    def on_frame(self, t, seen, thigh=None, knee=None, lean=None):
+        """One camera result (board clock): legs seen or not, thigh / knee / lean angles in degrees."""
+        self.add_pose(seen, knee, lean, t)
+        if not seen:
+            if self.seen_at is not None and t - self.seen_at > LOST_SECS:
+                with self.lock:
+                    self.seg.reset()
+                self.seen_at = None
+            return
+        deg = thigh if self.seen_at is None else self.angle + SMOOTH * (thigh - self.angle)
+        self.seen_at = t
+        self.on_sample(t, deg, thigh)
+
     def on_sample(self, t, deg, raw):
-        """Thigh angle from the sensor (filtered for counting, raw for wobble), ~50 times a second."""
+        """Thigh angle (filtered for counting, raw for wobble)."""
         with self.lock:
             self.angle = deg
             rep = self.seg.feed(t, deg, raw)
@@ -110,19 +130,23 @@ class FormCoach:
 
     # ---- reps
     def _on_rep(self, rep):
+        self.count += 1
         win = [p for p in self.poses if rep["t0"] <= p[0] <= rep["t1"]]
-        if win:  # the camera was watching: a calibration rep, judged by the camera
-            seen = [p for p in win if p[1]]
+        seen = [p for p in win if p[1]]
+        lost = len(seen) < max(2, SEEN_SHARE * len(win))
+        knee = None if lost else min(p[2] for p in seen)
+        lean = None if lost else max(p[3] for p in seen)
+        rep.update(knee=knee, lean=lean)
+        if self.model is None:  # calibrating: the camera's rule judges the rep
             rep["rejected"] = False
-            if len(seen) < max(2, SEEN_SHARE * len(win)):
-                rep.update(ok=False, why="Camera lost you", knee=None, lean=None)
+            if lost:
+                rep.update(ok=False, why="Camera lost you")
             else:
-                knee, lean = min(p[2] for p in seen), max(p[3] for p in seen)
-                rep.update(knee=knee, lean=lean, ok=knee <= KNEE_MAX and lean < LEAN_MAX,
+                rep.update(ok=knee <= KNEE_MAX and lean < LEAN_MAX,
                            why="Not deep enough" if knee > KNEE_MAX else "Leaning too far" if lean >= LEAN_MAX else "Good")
             self.cal.append(rep)
             return
-        rep["issues"] = score(rep, self.model) if self.model else None  # None: no model yet
+        rep["issues"] = score(rep, self.model)
         if not self.cur:
             self.cur = {"start": time.time(), "reps": []}
             self.last = self.cur["reps"]
@@ -188,13 +212,15 @@ class FormCoach:
             r1 = lambda v: None if v is None else round(v, 1)
             return {
                 "angle": round(self.angle, 1),
+                "count": self.count,
                 "camera": any(now - p[0] < 2 for p in self.poses),
                 "cal": [{"depth": r1(r["depth"]), "secs": r1(r["secs"]), "knee": r1(r["knee"]), "lean": r1(r["lean"]),
-                         "ok": r["ok"], "why": r["why"], "rejected": r["rejected"]} for r in self.cal],
+                         "wobble": r1(r["wobble"]), "ok": r["ok"], "why": r["why"], "rejected": r["rejected"]} for r in self.cal],
                 "ready": self._ready(),
                 "model": self.model,
                 "in_set": self.cur is not None,
-                "set_reps": [{"depth": r1(r["depth"]), "secs": r1(r["secs"]), "issues": r["issues"]} for r in self.last],
+                "set_reps": [{"depth": r1(r["depth"]), "secs": r1(r["secs"]), "wobble": r1(r["wobble"]), "knee": r1(r["knee"]),
+                              "lean": r1(r["lean"]), "issues": r["issues"]} for r in self.last],
                 "sets": self.sets[:20],
                 "feed": self.feed[:20],
             }

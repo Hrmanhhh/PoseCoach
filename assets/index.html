@@ -3,59 +3,250 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rep Counter</title>
+<title>FormCoach</title>
+<meta name="claude:search" content="A squat coach served by the Arduino UNO Q. The phone streams its camera to the board through Arduino IoT Remote; the board finds the pose, judges calibration reps, trains a personal model of your squat and scores workout sets. This page only shows it.">
 <style>
-  body { font-family: system-ui, sans-serif; background: #111; color: #eee; margin: 0; padding: 24px; text-align: center; }
-  h1 { font-size: 1.1rem; font-weight: 500; color: #aaa; margin: 0 0 8px; }
-  #reps { font-size: 9rem; font-weight: 700; line-height: 1; }
-  #status { color: #aaa; min-height: 1.5em; margin: 8px 0 16px; }
-  .meter { position: relative; height: 18px; max-width: 480px; margin: 0 auto; background: #333; border-radius: 9px; overflow: hidden; }
-  #fill { height: 100%; width: 0; background: #3b82f6; transition: width .15s; }
-  #target { position: absolute; top: 0; bottom: 0; width: 2px; background: #eee; }
-  button { margin: 20px 0; padding: 10px 28px; font-size: 1rem; border: 0; border-radius: 8px; background: #eee; color: #111; cursor: pointer; }
-  table { margin: 0 auto; border-collapse: collapse; min-width: 280px; }
-  th, td { padding: 6px 14px; border-bottom: 1px solid #333; }
-  th { color: #aaa; font-weight: 500; }
-  .partial { color: #f59e0b; }
-  .good { color: #22c55e; }
+/* VOICE everyday: a coach's tool, clear and encouraging
+   IDEA a gym whiteboard + a camera readout: big rep count, one thigh dial
+   PICTURE the live thigh-angle dial (and the skeleton the board sees while calibrating)
+   COLOUR sky #4fb3e8 field, ink #10223a, orange #ff7a1a for bad reps, white panels
+   TYPE Outfit 700 for numbers and titles, Inter for text
+   LAYOUT laptop: picture left, rep log right; phone: title, picture, controls, log */
+:root{color-scheme:light dark;--bg:light-dark(#eef6fb,#0b1726);--panel:light-dark(#fff,#12233a);--ink:light-dark(#10223a,#e8f1f8);--mute:light-dark(#53657a,#9fb3c6);--sky:#4fb3e8;--deep:light-dark(#1f7fb8,#7cc8f0);--bad:#ff7a1a;--line:light-dark(#d5e3ee,#24395a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--sky);color:#10223a;padding:18px max(5vw,16px) 0}
+h1{font:700 clamp(30px,4vw,44px)/1.05 Outfit,sans-serif;letter-spacing:-.02em;margin:0 0 4px}
+header p{margin:0 0 14px;max-width:62ch}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{font:600 16px Inter,sans-serif;border:0;border-radius:10px 10px 0 0;padding:12px 18px;min-height:44px;background:rgba(255,255,255,.35);color:#10223a;cursor:pointer}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+nav button:focus-visible,.btn:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
+main{padding:20px max(5vw,16px) 40px;max-width:1240px;margin:auto}
+.view{display:none}.view.on{display:grid;gap:20px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+@media(max-width:820px){.view.on{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{font:700 22px/1.2 Outfit,sans-serif;margin:0 0 10px}
+.stage{position:relative;aspect-ratio:3/4;max-height:520px;margin:auto;background:#10223a;border-radius:10px;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.qr{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#fff;color:#10223a;text-align:center;padding:16px;font-size:14px}
+.qr[hidden]{display:none}
+.qr b{font:700 18px Outfit,sans-serif}
+.stage .msg{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:20px;font-weight:600;text-shadow:0 1px 4px #000}
+.dial{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;margin-top:14px}
+.dial svg{width:100%;max-height:220px}
+.big{font:700 clamp(56px,9vw,96px)/1 Outfit,sans-serif;text-align:right}
+.big small{display:block;font:500 15px Inter,sans-serif;color:var(--mute)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.btn.main{background:#10223a;color:#fff;border-color:#10223a}
+:root[data-theme=dark] .btn.main{background:var(--sky);color:#10223a}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.main{background:var(--sky);color:#10223a}}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+.meter{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:6px 0 2px}.meter i{display:block;height:100%;background:var(--sky);transition:width .3s}
+.log{list-style:none;margin:0;padding:0;max-height:430px;overflow:auto}
+.log li{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.log b{font:700 18px Outfit,sans-serif}
+.tag{font-size:13px;font-weight:600;padding:3px 9px;border-radius:99px;white-space:nowrap;background:color-mix(in srgb,var(--sky) 25%,transparent)}
+.tag.bad{background:color-mix(in srgb,var(--bad) 25%,transparent)}
+.x{border:0;background:none;color:var(--mute);font-size:14px;text-decoration:underline;cursor:pointer;min-height:32px}
+.empty{color:var(--mute);padding:14px 0}
+.log li.empty{display:block}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.feed{list-style:none;padding:0;margin:0}.feed li{padding:10px 12px;border-left:4px solid var(--sky);background:color-mix(in srgb,var(--sky) 10%,transparent);border-radius:6px;margin-bottom:8px}
+.feed li.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.feed time{display:block;font-size:13px;color:var(--mute)}
+.limits{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px;margin-top:10px}
+.limits div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.limits span{display:block;font-size:13px;color:var(--mute)}.limits b{font:700 20px Outfit,sans-serif}
+.toast{position:fixed;right:16px;bottom:16px;max-width:min(360px,calc(100vw - 32px));background:#10223a;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);transform:translateY(150%);transition:transform .3s}
+.toast.on{transform:none}
+@media(prefers-reduced-motion:reduce){.toast,.meter i{transition:none}}
 </style>
 </head>
 <body>
-  <h1>Rep Counter</h1>
-  <div id="reps">0</div>
-  <div id="status">Connecting…</div>
-  <div class="meter" aria-label="Current depth"><div id="fill"></div><div id="target"></div></div>
-  <button id="reset">Reset &amp; recalibrate</button>
-  <table>
-    <thead><tr><th>Rep</th><th>Depth</th><th>Time</th><th>Form</th></tr></thead>
-    <tbody id="history"></tbody>
-  </table>
+<header>
+  <h1>FormCoach</h1>
+  <p>Teach it your good squats with the phone camera, then train while it judges every rep against your own model. Everything runs on the UNO Q.</p>
+  <nav role="tablist">
+    <button role="tab" id="t-cal" aria-selected="true" data-v="cal">1. Calibrate</button>
+    <button role="tab" id="t-work" aria-selected="false" data-v="work">2. Workout</button>
+    <button role="tab" id="t-res" aria-selected="false" data-v="res">3. Results</button>
+  </nav>
+</header>
+<main>
+  <section class="view on" id="cal">
+    <div class="panel">
+      <h2>Camera check</h2>
+      <div class="stage"><canvas id="ov" width="480" height="640"></canvas>
+        <div class="msg" id="camMsg"></div>
+        <div class="qr" id="qr"><b>Connect your phone</b><div id="qrCode"></div>
+          <span>Scan with the <b>Arduino IoT Remote</b> app, then choose "Stream phone camera to UNO Q".</span><span id="qrPass"></span></div></div>
+      <div class="dial"><svg id="dialCal" viewBox="0 0 220 130" aria-label="Thigh angle"></svg>
+        <div class="big"><span id="calCount">0</span><small>approved reps</small></div></div>
+      <div class="row">
+        <button class="btn" id="calReset">Start over</button>
+      </div>
+      <p class="note" id="camStatus">Stand side-on, about 2 m from the phone, so hips, knees and ankles are in view.</p>
+    </div>
+    <div class="panel">
+      <h2>Reps the camera saw</h2>
+      <div>Training set <span id="calProg">0 / 8</span><div class="meter"><i id="calBar" style="width:0"></i></div></div>
+      <ul class="log" id="calLog"><li class="empty">No reps yet. Connect the phone and do slow, full squats.</li></ul>
+      <div class="row"><button class="btn main" id="trainBtn" disabled>Train my model</button></div>
+      <p class="note">A rep counts when the knee bends to 100° or less and the back leans under 45°. You can reject a rep the camera approved, but never approve one it failed.</p>
+      <div id="limits"></div>
+    </div>
+  </section>
+
+  <section class="view" id="work">
+    <div class="panel">
+      <h2>Workout</h2>
+      <div class="dial"><svg id="dialWork" viewBox="0 0 220 130" aria-label="Thigh angle"></svg>
+        <div class="big"><span id="workCount">0</span><small id="workSub">reps this set</small></div></div>
+      <p class="note" id="workNote">Train your model on the Calibrate tab first.</p>
+    </div>
+    <div class="panel">
+      <h2>This set</h2>
+      <ul class="log" id="workLog"><li class="empty">Reps appear here as you do them.</li></ul>
+    </div>
+  </section>
+
+  <section class="view" id="res">
+    <div class="panel">
+      <h2>Sets</h2>
+      <div class="scroll"><table><thead><tr><th>Time</th><th class="n">Reps</th><th class="n">Good</th><th>Main issue</th></tr></thead><tbody id="setRows"><tr><td colspan="4" class="empty">No sets yet.</td></tr></tbody></table></div>
+    </div>
+    <div class="panel">
+      <h2>Notifications</h2>
+      <ul class="feed" id="feed"><li>Welcome. Calibrate first, then start a set.</li></ul>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="libs/socket.io.min.js"></script>
+<script src="libs/qrcode.min.js"></script>
+<script src="libs/arduino.js"></script>
 <script>
-  const $ = id => document.getElementById(id);
-  const MAX_DEG = 120;  // meter scale
+// The UNO Q does all the work (python/main.py, formcoach.py, posecam.py). This page only shows it.
+{
+const $ = id => document.getElementById(id);
+const post = url => fetch(url, {method: 'POST'}).catch(() => {});
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const r0 = v => v == null ? '–' : Math.round(v);
 
-  async function poll() {
-    try {
-      const s = await (await fetch("/state")).json();
-      $("reps").textContent = s.reps;
-      $("status").textContent = s.calibrating
-        ? "Hold still in your start position…"
-        : `Current angle ${s.angle}° · target ${s.target}°`;
-      $("fill").style.width = Math.min(100, s.angle / MAX_DEG * 100) + "%";
-      $("target").style.left = (s.target / MAX_DEG * 100) + "%";
-      const first = s.reps - s.history.length + 1;
-      $("history").innerHTML = s.history.map((r, i) =>
-        `<tr><td>${first + i}</td><td>${r.depth}°</td><td>${r.secs}s</td>` +
-        `<td class="${r.partial ? "partial" : "good"}">${r.partial ? "Go deeper" : "Good"}</td></tr>`
-      ).reverse().join("");
-    } catch (e) {
-      $("status").textContent = "Waiting for the board…";
-    }
+// ---- tabs
+for (const b of document.querySelectorAll('nav button')) b.onclick = () => {
+  for (const o of document.querySelectorAll('nav button')) o.setAttribute('aria-selected', o === b);
+  for (const v of document.querySelectorAll('.view')) v.classList.toggle('on', v.id === b.dataset.v);
+};
+
+// ---- dial: thigh angle 0 (standing) .. 120
+function dial(svg, deg, lim) {
+  const a = d => Math.PI - Math.min(d, 120) / 120 * Math.PI, P = d => [110 + 90 * Math.cos(a(d)), 115 - 90 * Math.sin(a(d))];
+  const arc = (d0, d1, c, w) => { const [x0, y0] = P(d0), [x1, y1] = P(d1); return `<path d="M${x0} ${y0}A90 90 0 0 1 ${x1} ${y1}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`; };
+  const [nx, ny] = P(deg);
+  svg.innerHTML = arc(0, 120, 'var(--line)', 14) + (lim ? arc(lim, 120, 'var(--sky)', 14) : '') + arc(0, Math.max(deg, .5), 'var(--deep)', 6)
+    + `<line x1="110" y1="115" x2="${nx}" y2="${ny}" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/><circle cx="110" cy="115" r="7" fill="var(--ink)"/>`
+    + `<text x="110" y="100" text-anchor="middle" font-family="Outfit" font-size="22" font-weight="700" fill="var(--ink)">${Math.round(deg)}°</text>`
+    + `<text x="16" y="128" font-size="12" fill="var(--mute)">stand</text><text x="204" y="128" text-anchor="end" font-size="12" fill="var(--mute)">deep</text>`;
+}
+dial($('dialCal'), 0); dial($('dialWork'), 0);
+
+// ---- phone camera: pairing QR and the skeleton the board found
+const ui = new WebUI();
+let bones = [], cam = 'disconnected';
+function showCam(status) {
+  cam = status;
+  $('qr').hidden = status === 'streaming' || status === 'connected';
+  if (status !== 'streaming') { $('ov').getContext('2d').clearRect(0, 0, 480, 640); $('camMsg').textContent = status === 'paused' ? 'Phone camera paused.' : ''; }
+}
+ui.on_message('welcome', m => {
+  bones = m.bones || [];
+  $('qrCode').innerHTML = '';
+  new QRCode($('qrCode'), {text: `https://cloud.arduino.cc/installmobileapp?otp=${m.secret}&protocol=${m.protocol}&ip=${m.ip}&port=${m.port}`, width: 180, height: 180, correctLevel: QRCode.CorrectLevel.L});
+  $('qrPass').textContent = `Password: ${m.secret}`;
+  showCam(m.status);
+});
+ui.on_message('camera_status', m => showCam(m.status));
+ui.on_message('pose', p => {
+  if (cam !== 'streaming') showCam('streaming');
+  const cv = $('ov'), cx = cv.getContext('2d');
+  cx.clearRect(0, 0, cv.width, cv.height);
+  if (p.pts) {
+    cx.lineWidth = 4; cx.strokeStyle = p.seen ? '#4fb3e8' : '#ff7a1a';
+    for (const [a, b] of bones) if (p.pts[a][2] > .3 && p.pts[b][2] > .3) { cx.beginPath(); cx.moveTo(p.pts[a][0] * cv.width, p.pts[a][1] * cv.height); cx.lineTo(p.pts[b][0] * cv.width, p.pts[b][1] * cv.height); cx.stroke(); }
   }
+  const hint = p.seen ? `Knee ${p.knee}°, lean ${p.lean}° · ${p.fps} fps on the board` : 'Step back: I need to see your hips, knees and ankles.';
+  if ($('camMsg').textContent !== hint) $('camMsg').textContent = hint;
+});
+$('camMsg').style.placeItems = 'end center';
 
-  $("reset").onclick = () => fetch("/reset", { method: "POST" });
-  setInterval(poll, 200);
-  poll();
+// ---- calibration, model, workout: state from the board
+function renderCal(cal, ready) {
+  const good = cal.filter(r => r.ok && !r.rejected);
+  $('calCount').textContent = good.length;
+  $('calProg').textContent = `${Math.min(good.length, 8)} / 8`;
+  $('calBar').style.width = Math.min(100, good.length / 8 * 100) + '%';
+  $('trainBtn').disabled = !ready;
+  $('calLog').innerHTML = cal.length ? cal.map((r, i) => `<li><b>${i + 1}</b><span>Knee ${r0(r.knee)}°, lean ${r0(r.lean)}°, ${r.secs.toFixed(1)} s</span>
+    <span>${r.rejected ? '<span class="tag bad">You rejected</span>' : r.ok ? `<span class="tag">Good</span> <button class="x" data-i="${i}">Reject</button>` : `<span class="tag bad">${esc(r.why)}</span>`}</span></li>`).reverse().join('')
+    : '<li class="empty">No reps yet. Connect the phone and do slow, full squats.</li>';
+}
+function showLimits(m) {
+  $('limits').innerHTML = m ? `<h2 style="margin-top:16px">Your personal limits</h2><div class="limits">
+    <div><span>Thigh depth at least</span><b>${Math.round(m.min_depth)}°</b></div>
+    <div><span>Rep takes at least</span><b>${m.min_secs.toFixed(1)} s</b></div>
+    <div><span>Wobble at most</span><b>${m.max_wobble.toFixed(1)}°</b></div></div>
+    <p class="note">Learned from ${m.n} approved reps. Your usual depth is ${Math.round(m.typ_depth)}°.</p>` : '';
+  $('workNote').textContent = m ? 'Keep the phone where it was. Your personal model judges each rep on the board; a set ends after 5 s standing.' : 'Train your model on the Calibrate tab first.';
+}
+function renderWork(reps) {
+  $('workCount').textContent = reps.length;
+  $('workLog').innerHTML = reps.length ? reps.map((r, i) => `<li><b>${i + 1}</b><span>Depth ${Math.round(r.depth)}°, ${r.secs.toFixed(1)} s</span>${
+    r.issues == null ? '<span class="tag">Not calibrated</span>' : r.issues.length ? `<span class="tag bad">${r.issues.map(esc).join(', ')}</span>` : '<span class="tag">Good</span>'}</li>`).reverse().join('')
+    : '<li class="empty">Reps appear here as you do them.</li>';
+}
+function renderSets(sets) {
+  $('setRows').innerHTML = sets.length ? sets.map(s => `<tr><td>${new Date(s.time * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</td><td class="n">${s.reps}</td><td class="n">${s.good ?? '–'}</td><td>${esc(s.top)}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="empty">No sets yet.</td></tr>';
+}
+
+$('calLog').onclick = e => { const i = e.target.dataset.i; if (i != null) post('/reject?i=' + Number(i)); };
+$('calReset').onclick = () => post('/coach/reset');
+$('trainBtn').onclick = () => post('/train');
+
+const seen = {};
+const changed = (k, v) => { const j = JSON.stringify(v); if (seen[k] === j) return false; seen[k] = j; return true; }; // re-render only on change, so Reject clicks aren't lost
+let newest = null, minDepth = null;
+const apply = s => {
+  dial($('dialCal'), s.angle);
+  if (changed('cal', [s.cal, s.ready])) renderCal(s.cal, s.ready);
+  if (changed('model', s.model)) { showLimits(s.model); minDepth = s.model && s.model.min_depth; }
+  dial($('dialWork'), s.angle, minDepth);
+  if (changed('work', [s.set_reps, s.in_set])) {
+    renderWork(s.set_reps);
+    const g = s.sets[0] && s.sets[0].good;
+    $('workSub').textContent = s.in_set || !s.set_reps.length ? 'reps this set' : g == null ? 'reps last set' : `${g} good last set`;
+  }
+  if (changed('sets', s.sets)) renderSets(s.sets);
+  if (changed('feed', s.feed)) {
+    if (s.feed.length) $('feed').replaceChildren(...s.feed.map(f => { const li = document.createElement('li'), tm = document.createElement('time');
+      if (f.bad) li.className = 'bad'; tm.textContent = new Date(f.time * 1000).toLocaleTimeString(); li.append(tm, f.text); return li; }));
+    const top = s.feed[0];
+    if (top && newest !== null && top.time > newest) { const t = $('toast'); t.textContent = top.text; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3500); }
+    newest = top ? top.time : 0;
+  }
+};
+const poll = async () => {
+  try { apply(await (await fetch('/coach')).json()); } catch (e) { /* board busy or restarting: try again */ }
+  setTimeout(poll, 300);
+};
+poll();
+}
 </script>
 </body>
 </html>

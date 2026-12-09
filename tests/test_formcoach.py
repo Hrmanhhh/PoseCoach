@@ -91,12 +91,43 @@ class FormCoachTest(unittest.TestCase):
         self.assertEqual((s["sets"][0]["reps"], s["sets"][0]["good"]), (4, 1))
         self.assertTrue(s["feed"][0]["text"].startswith("Set done: 1 of 4 good"))
 
-    def test_workout_without_model_counts_but_does_not_score(self):
-        self.rig.run(rep())
-        self.rig.stand(6)
+    def test_start_over_goes_back_to_calibrating(self):
+        self.rig.calibrate(10)
+        self.coach.train()
+        self.coach.reset()
+        self.rig.run(rep(), knee=85)
         s = self.coach.state()
-        self.assertEqual(s["set_reps"][0]["issues"], None)
-        self.assertIsNone(s["sets"][0]["good"])
+        self.assertEqual((len(s["cal"]), s["cal"][0]["ok"], s["set_reps"]), (1, True, []))
+
+    def test_camera_only_frames(self):
+        """~9 fps camera results: thigh angle drives the reps, a few dropped frames don't break them."""
+        t = 0.0
+        for n in range(3):
+            for i in range(int(2.2 * 9)):
+                p = math.sin(math.pi * i / (2.2 * 9)) ** 2
+                seen = i != 5  # one frame without the legs
+                self.coach.on_frame(t, seen, thigh=90 * p, knee=180 - 95 * p, lean=30 * p)
+                t += 1 / 9
+            for _ in range(7):
+                self.coach.on_frame(t, True, thigh=2, knee=178, lean=3)
+                t += 1 / 9
+        s = self.coach.state()
+        self.assertEqual((s["count"], len(s["cal"])), (3, 3))
+        self.assertTrue(all(r["ok"] for r in s["cal"]))
+        self.assertTrue(80 < s["cal"][0]["depth"] <= 90)
+
+    def test_legs_out_of_view_drops_half_seen_rep(self):
+        t = 0.0
+        for d in (10, 30, 50, 70):
+            self.coach.on_frame(t, True, thigh=d, knee=120, lean=20)
+            t += 1 / 9
+        for _ in range(12):  # >1 s lost
+            self.coach.on_frame(t, False)
+            t += 1 / 9
+        for d in (10, 5, 2):
+            self.coach.on_frame(t, True, thigh=d, knee=178, lean=3)
+            t += 1 / 9
+        self.assertEqual(self.coach.state()["count"], 0)
 
     def test_model_and_sets_survive_restart(self):
         with tempfile.TemporaryDirectory() as d:

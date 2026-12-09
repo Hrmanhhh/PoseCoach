@@ -1,8 +1,8 @@
 """Pose from the phone camera, judged on the board.
 
 The phone (Arduino IoT Remote app) streams frames to the board; MoveNet SinglePose Lightning, run with
-LiteRT, finds the body here and turns each frame into what FormCoach needs: is the leg fully seen, how
-far does the knee bend, how far does the back lean.
+LiteRT, finds the body here and turns each frame into what FormCoach needs: is the leg fully seen, the
+thigh angle (0 standing, ~90 thigh level: reps are counted on it), the knee bend and the back lean.
 
 Why not MediaPipe: its PyPI builds for Python 3.13 need an ARMv8.2 CPU, and the UNO Q's Cortex-A53 is
 ARMv8.0 (the app dies with "compiled with lse enabled"). LiteRT has no such requirement.
@@ -37,7 +37,7 @@ def vert(top, bot):
 
 
 def judge_keypoints(kp, aspect=1.0):
-    """17 keypoints (x, y in 0..1 of the frame, score) -> {"seen", "knee", "lean"}.
+    """17 keypoints (x, y in 0..1 of the frame, score) -> {"seen", "thigh", "knee", "lean"}.
 
     aspect = frame width / height: angles are measured in pixels, not in stretched 0..1 units.
     Only trust frames where the shoulder, hip, knee and ankle of the side facing the camera are
@@ -46,9 +46,9 @@ def judge_keypoints(kp, aspect=1.0):
     side = 0 if kp[KNEE].score >= kp[KNEE + 1].score else 1
     pts = [kp[k + side] for k in (SHOULDER, HIP, KNEE, ANKLE)]
     if not all(p.score > MIN_SCORE and 0 < p.x < 1 and 0 < p.y < 1 for p in pts):
-        return {"seen": False, "knee": None, "lean": None}
+        return {"seen": False, "thigh": None, "knee": None, "lean": None}
     sh, hip, kn, an = (SimpleNamespace(x=p.x * aspect, y=p.y) for p in pts)
-    return {"seen": True, "knee": ang(hip, kn, an), "lean": vert(sh, hip)}
+    return {"seen": True, "thigh": vert(hip, kn), "knee": ang(hip, kn, an), "lean": vert(sh, hip)}
 
 
 class PoseJudge:
@@ -64,7 +64,7 @@ class PoseJudge:
         self._out = self._it.get_output_details()[0]["index"]
 
     def judge(self, rgb, t_ms=None):
-        """rgb: HxWx3 uint8 array (RGB). Returns {"seen", "knee", "lean", "pts"};
+        """rgb: HxWx3 uint8 array (RGB). Returns {"seen", "thigh", "knee", "lean", "pts"};
         pts is [[x, y, score], ...] (x, y in 0..1 of the frame) of the 17 keypoints."""
         np = self._np
         h, w = rgb.shape[:2]

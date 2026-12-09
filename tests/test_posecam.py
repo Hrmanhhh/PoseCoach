@@ -34,6 +34,7 @@ class PoseCamTest(unittest.TestCase):
         self.assertTrue(r["seen"])
         self.assertAlmostEqual(r["knee"], 85, delta=1)
         self.assertAlmostEqual(r["lean"], 30, delta=1)
+        self.assertAlmostEqual(r["thigh"], 90, delta=1)  # thigh level in body()
 
     def test_aspect(self):
         """A portrait frame: x is a share of a narrower width, so the same 0..1 points mean a smaller lean."""
@@ -44,7 +45,7 @@ class PoseCamTest(unittest.TestCase):
         self.assertTrue(judge_keypoints(body(side=1))["seen"])
 
     def test_low_score_not_seen(self):
-        self.assertEqual(judge_keypoints(body(score=0.2)), {"seen": False, "knee": None, "lean": None})
+        self.assertEqual(judge_keypoints(body(score=0.2)), {"seen": False, "thigh": None, "knee": None, "lean": None})
 
     def test_off_screen_not_seen(self):
         kp = body()
