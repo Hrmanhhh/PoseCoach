@@ -1,4 +1,5 @@
 import secrets
+import threading
 import time
 
 import cv2
@@ -11,9 +12,11 @@ from posecam import PoseModel
 from coach import Coach, catalog
 from video import Preview
 
+CAMERA_FPS = 15
+
 coach = Coach()
 model = PoseModel()
-preview = Preview()
+preview = Preview(fps=CAMERA_FPS)
 shown = None
 
 ui = WebUI()
@@ -22,7 +25,7 @@ ui.expose_api("POST", "/coach/reset", coach.reset)
 ui.expose_api("GET", "/stream", preview.response)
 
 secret = "".join(secrets.choice("0123456789") for _ in range(6))
-camera = WebSocketCamera(secret=secret, encrypt=True, resolution=(480, 640))
+camera = WebSocketCamera(secret=secret, encrypt=True, resolution=(480, 640), fps=CAMERA_FPS)
 cam_status = "disconnected"
 
 
@@ -52,7 +55,11 @@ def show_on_matrix():
         Bridge.notify("show", *now)
 
 
-def pose_step():
+latest = {"frame": None, "t": 0.0, "n": 0}
+arrived = threading.Condition()
+
+
+def capture_step():
     try:
         frame = camera.capture()
     except Exception as e:
@@ -63,6 +70,12 @@ def pose_step():
         return
     t = time.monotonic()
     preview.publish(frame, t)
+    with arrived:
+        latest.update(frame=frame, t=t, n=latest["n"] + 1)
+        arrived.notify()
+
+
+def pose_step(frame, t):
     body = model.detect(cv2.cvtColor(frame, cv2.COLOR_BGRA2RGB if frame.ndim == 3 and frame.shape[2] == 4 else cv2.COLOR_BGR2RGB))
     now = coach.on_frame(t, body)
     show_on_matrix()
@@ -75,5 +88,18 @@ def pose_step():
                              "values": {k: round(v, 1) for k, v in now.items() if k not in ("seen", "active")}})
 
 
+def pose_worker():
+    seen = 0
+    while True:
+        with arrived:
+            arrived.wait_for(lambda: latest["n"] != seen)
+            seen, frame, t = latest["n"], latest["frame"], latest["t"]
+        try:
+            pose_step(frame, t)
+        except Exception as e:
+            print(f"pose: {e}")
+
+
 camera.start()
-App.run(user_loop=pose_step)
+threading.Thread(target=pose_worker, daemon=True).start()
+App.run(user_loop=capture_step)

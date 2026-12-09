@@ -3,7 +3,7 @@ import threading
 import cv2
 import numpy as np
 
-FPS = 6
+FPS = 15
 QUALITY = 60
 WIDTH = 360
 BOUNDARY = b"frame"
