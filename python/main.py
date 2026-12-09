@@ -12,13 +12,14 @@ from coach import Coach, catalog
 from challenge import Challenge
 from video import Preview
 
-CAMERA_FPS = 15
+CAMERA_FPS = 30
+PREVIEW_FPS = 15
 
 coach = Coach()
 challenge = Challenge()
 coach.listeners.append(challenge.on_rep)
 model = PoseModel()
-preview = Preview(fps=CAMERA_FPS)
+preview = Preview(fps=PREVIEW_FPS)
 shown = None
 
 ui = WebUI()

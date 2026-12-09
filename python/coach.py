@@ -4,8 +4,9 @@ import threading
 from exercises import EXERCISES, classify
 from repcounter import RepCounter
 
-VOTE_FRAMES = 9
-VOTE_MIN = 5
+VOTE_SECS = 1.0
+VOTE_SHARE = .55
+VOTE_MIN = 3
 KEEP = 50
 
 
@@ -19,7 +20,7 @@ class Coach:
         self.counters = {k: RepCounter(ex) for k, ex in EXERCISES.items()}
         self.active = None
         self.log = []
-        self._votes = collections.deque(maxlen=VOTE_FRAMES)
+        self._votes = collections.deque()
         self._secs = collections.Counter()
         self._issues = {k: collections.Counter() for k in EXERCISES}
 
@@ -39,9 +40,11 @@ class Coach:
     def on_frame(self, t, body):
         with self.lock:
             now = classify(body)
-            self._votes.append(now.key if now else None)
-            top = collections.Counter(v for v in self._votes if v).most_common(1)
-            if top and top[0][1] >= VOTE_MIN:
+            self._votes.append((t, now.key if now else None))
+            while t - self._votes[0][0] >= VOTE_SECS:
+                self._votes.popleft()
+            top = collections.Counter(v for _, v in self._votes if v).most_common(1)
+            if top and top[0][1] >= max(VOTE_MIN, VOTE_SHARE * len(self._votes)):
                 self.active = top[0][0]
             out = {"seen": False}
             for key, counter in self.counters.items():

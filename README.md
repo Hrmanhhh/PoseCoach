@@ -37,7 +37,7 @@ flowchart LR
   subgraph board["Arduino UNO Q"]
     subgraph mpu["Linux side: App Lab Python app (python/)"]
       cam["WebSocketCamera<br/>port 8080"]
-      loop["main.py<br/>camera loop 15 fps + pose thread ~9 fps"]
+      loop["main.py<br/>camera loop 30 fps + pose thread"]
       model["posecam.py<br/>MoveNet Lightning on LiteRT"]
       coach["coach.py<br/>exercise, reps, stats"]
       video["video.py<br/>MJPEG, 15 fps"]
@@ -85,12 +85,12 @@ flowchart TD
 
 ### The pieces
 
-- **`posecam.py`:** MoveNet SinglePose Lightning (`python/models/movenet_lightning_int8.tflite`, int8 because the UNO Q's Cortex-A53 has no fp16 maths, run with LiteRT) finds the body in each frame. (MediaPipe can't run here: its builds need a newer ARM CPU than the UNO Q's.)
+- **`posecam.py`:** MoveNet SinglePose Lightning (`python/models/movenet_lightning_f16.tflite`, run with LiteRT) finds the body in the newest camera frame, in about 35 ms on the board. (MediaPipe can't run here: its builds need a newer ARM CPU than the UNO Q's.)
 - **`body.py`:** the 17 keypoints by name, which of them can be trusted, which side faces the camera, angles and distances, and posture measures: how much you face the camera (`frontal`) and how far apart your feet are front to back (`split`).
 - **`exercises.py`:** one entry per exercise: the joints it needs in view, the posture it is done in (`fits`: lying with straight legs, lying with knees up, standing side-on, split stance, facing the camera), its *signal* (a number that is ~0 at rest and grows through a rep, such as the thigh angle for squats), where a rep starts and ends, and the checks each rep must pass. `classify()` gives a frame's exercise.
 - **`coach.py`:** classifies every frame; the exercise most frames of the last second agree on becomes the active one, and only its counter gets the frames. Keeps per-exercise reps, good reps, average time and main issue, and a log of the last 50 reps.
 - **`repcounter.py`:** the same rep logic for every exercise: low-pass the signal, find reps, measure each check across the rep and judge its worst value. A rep the camera mostly missed is marked "Camera lost you".
-- **`video.py`:** the camera picture for the page as an MJPEG stream, made from every camera frame on its own thread, so the picture runs at the camera rate (15 fps, 360 px wide) instead of waiting for the model, and the model always works on the newest frame.
+- **`video.py`:** the camera picture for the page as an MJPEG stream, made from the camera frames on its own thread, at 15 fps (half the camera rate, to save CPU for the model) and 360 px wide, without waiting for the model, and the model always works on the newest frame.
 - **`challenge.py`:** the Challenge game: random tasks, timer, score, combo and best scores. The coach calls it with every finished rep.
 - **`main.py`:** wires the camera, model, coach, video, LED matrix and page together. API: `GET /coach`, `GET /stream` (MJPEG), `POST /coach/reset`, `GET /challenge`, `POST /challenge/start?secs=60|120|180`, `POST /challenge/stop`, plus `welcome`, `pose` and `camera_status` messages over the web UI socket.
 

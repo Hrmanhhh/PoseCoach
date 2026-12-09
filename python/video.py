@@ -30,7 +30,7 @@ class Preview:
                 self._cond.notify_all()
 
     def frames(self, timeout=5.0):
-        seen = -1
+        seen = 0
         while True:
             with self._cond:
                 if not self._cond.wait_for(lambda: self._n != seen, timeout=timeout):

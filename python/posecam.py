@@ -7,7 +7,7 @@ from ai_edge_litert.interpreter import Interpreter
 
 from body import Body
 
-MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "movenet_lightning_int8.tflite")
+MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "movenet_lightning_f16.tflite")
 SIZE = 192
 
 

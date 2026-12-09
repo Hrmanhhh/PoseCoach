@@ -1,7 +1,7 @@
 from exercises import EXERCISES
 
 SEEN_SHARE = .6
-SMOOTH = .5
+SMOOTH_SECS = 1 / 9
 LOST_SECS = 1.0
 
 
@@ -32,7 +32,10 @@ class RepCounter:
         values = {c.label: c.measure(body, s) for c in ex.checks}
         raw = ex.signal(body, s)
         before = None if self._seen_at is None else self.signal
-        self.signal = raw if self._seen_at is None else self.signal + SMOOTH * (raw - self.signal)
+        if self._seen_at is None:
+            self.signal = raw
+        else:
+            self.signal += (1 - 0.5 ** ((t - self._seen_at) / SMOOTH_SECS)) * (raw - self.signal)
         self._seen_at = t
         out = {"seen": True, **values}
         if not self._down:
