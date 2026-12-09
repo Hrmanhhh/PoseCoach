@@ -1,5 +1,3 @@
-# personal model, sets and notifications saved by the board (per user)
-data/
 # Python caches (App Lab keeps its venv in .cache/)
 __pycache__/
 .cache/

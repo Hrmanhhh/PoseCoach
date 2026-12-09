@@ -1,5 +1,5 @@
 name: PoseCoach
-description: Squat coach from the phone camera alone. The board finds your pose, counts reps, learns your good squats and judges every rep
+description: Exercise coach from the phone camera alone. Pick squats, push-ups or jumping jacks; the board finds your pose, counts the reps and judges each one
 icon: 💪
 ports:
   - 8080  # phone camera stream (WebSocketCamera)

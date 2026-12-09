@@ -1,5 +1,5 @@
 // PoseCoach LED matrix: Python (camera pose on the board) sends the rep count and the depth bar.
-// Bottom row = how deep the current rep is; full row = target depth reached.
+// Bottom row = how far into the current rep; full row = a full rep.
 
 #include <Arduino_RouterBridge.h>
 #include <Arduino_LED_Matrix.h>
