@@ -27,6 +27,8 @@ h1{font-size:20px;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.2
 .pill i{width:8px;height:8px;border-radius:50%;background:currentColor}
 .pill.live{color:var(--good)}.pill.live i{animation:pulse 1.6s infinite}
 .pill.wait{color:var(--acc)}
+.top{display:flex;gap:10px;align-items:center}
+a.pill{color:var(--ink);text-decoration:none}a.pill:hover{background:var(--sunk)}
 @keyframes pulse{50%{opacity:.35}}
 main.wrap{padding-top:18px;padding-bottom:40px;display:grid;gap:18px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
 @media(max-width:860px){main.wrap{grid-template-columns:minmax(0,1fr)}.tagline{display:none}}
@@ -92,7 +94,7 @@ tr.on td:first-child{border-radius:8px 0 0 8px}tr.on td:last-child{border-radius
 <header><div class="wrap">
   <div class="brand"><div class="logo" aria-hidden="true">PC</div>
     <div><h1>PoseCoach</h1><p class="tagline">Just start moving: it spots the exercise, counts every rep and says what to fix.</p></div></div>
-  <span class="pill" id="camState" role="status"><i></i><span>No camera</span></span>
+  <div class="top"><a class="pill" href="challenge.html">⚡ Challenge</a><span class="pill" id="camState" role="status"><i></i><span>No camera</span></span></div>
 </div></header>
 <main class="wrap">
   <div class="panel">

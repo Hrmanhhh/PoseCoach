@@ -14,6 +14,14 @@ The LED matrix shows the total count, and a web page shows the camera picture wi
    Get into position; after about a second the page shows which exercise it sees, then counts. Switch exercises
    whenever you like. **Start over** clears the counts and stats.
 
+## Challenge
+
+Open **⚡ Challenge** from the page (or `http://<board-ip>:7000/challenge.html`) for a game against the clock.
+Pick 1, 2 or 3 minutes and press Start: after a 3 s countdown you get a random task ("6 squats"), then the next
+one ("5 push-ups"), always a different exercise, until time runs out. Only Good reps of the current task's exercise score:
+10 points each, x2 after 5 good reps in a row, +25 for every finished task. A bad rep breaks the combo; reps of
+other exercises (often a stray one while you change position) don't count. The board keeps the 5 best scores until it restarts.
+
 ## How it works
 
 Everything runs on the UNO Q. The phone is only a camera, and the web page only shows what the board decided.
@@ -83,7 +91,8 @@ flowchart TD
 - **`coach.py`:** classifies every frame; the exercise most frames of the last second agree on becomes the active one, and only its counter gets the frames. Keeps per-exercise reps, good reps, average time and main issue, and a log of the last 50 reps.
 - **`repcounter.py`:** the same rep logic for every exercise: low-pass the signal, find reps, measure each check across the rep and judge its worst value. A rep the camera mostly missed is marked "Camera lost you".
 - **`video.py`:** the camera picture for the page as an MJPEG stream, made from every camera frame on its own thread, so the picture runs at the camera rate (15 fps, 360 px wide) instead of waiting for the model, and the model always works on the newest frame.
-- **`main.py`:** wires the camera, model, coach, video, LED matrix and page together. API: `GET /coach`, `GET /stream` (MJPEG), `POST /coach/reset`, plus `welcome`, `pose` and `camera_status` messages over the web UI socket.
+- **`challenge.py`:** the Challenge game: random tasks, timer, score, combo and best scores. The coach calls it with every finished rep.
+- **`main.py`:** wires the camera, model, coach, video, LED matrix and page together. API: `GET /coach`, `GET /stream` (MJPEG), `POST /coach/reset`, `GET /challenge`, `POST /challenge/start?secs=60|120|180`, `POST /challenge/stop`, plus `welcome`, `pose` and `camera_status` messages over the web UI socket.
 
 ### Adding an exercise
 
@@ -101,6 +110,7 @@ python tests/test_body.py
 python tests/test_exercises.py
 python tests/test_repcounter.py
 python tests/test_coach.py
+python tests/test_challenge.py
 python tests/test_video.py
 ```
 

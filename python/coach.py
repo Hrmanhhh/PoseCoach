@@ -12,6 +12,7 @@ KEEP = 50
 class Coach:
     def __init__(self):
         self.lock = threading.Lock()
+        self.listeners = []
         self._clear()
 
     def _clear(self):
@@ -48,7 +49,10 @@ class Coach:
                 if key == self.active:
                     out = r
                 if "rep" in r:
-                    self._add(r.pop("rep"))
+                    rep = r.pop("rep")
+                    self._add(rep)
+                    for listen in self.listeners:
+                        listen(t, dict(rep))
             out["active"] = self.active
             return out
 

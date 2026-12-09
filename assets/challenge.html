@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoseCoach Challenge</title>
+<meta name="claude:search" content="PoseCoach Challenge: a timed game served by the Arduino UNO Q. Random exercise tasks (squats, lunges, push-ups, sit-ups, jumping jacks) one after another; only valid reps of the current task score, with a combo multiplier and a bonus per finished task.">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f5f7fa,#0a0d12);--panel:light-dark(#fff,#12161d);--sunk:light-dark(#f0f3f7,#1a1f28);
+  --ink:light-dark(#0f172a,#eef2f7);--mute:light-dark(#64748b,#8b97a8);--line:light-dark(#e6eaf0,#232a35);
+  --acc:light-dark(#2563eb,#60a5fa);--acc-soft:light-dark(#e8efff,#16233d);
+  --good:light-dark(#15803d,#4ade80);--good-soft:light-dark(#e8f7ee,#12261b);
+  --bad:light-dark(#c2410c,#fb923c);--bad-soft:light-dark(#fff1e8,#2c1a10);
+  --hot:light-dark(#b45309,#fbbf24);--hot-soft:light-dark(#fef6e4,#2b2210);
+  --shadow:light-dark(0 1px 2px rgb(15 23 42/.04),0 0 #0000);
+  --r:16px;--font:"Inter","SF Pro Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);-webkit-font-smoothing:antialiased;overflow-x:clip}
+.wrap{max-width:1200px;margin:auto;padding:0 max(4vw,16px)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:22px;padding-bottom:6px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--hot);color:#fff;font-weight:800;font-size:17px;letter-spacing:-.04em}
+h1{font-size:20px;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.2}
+.tagline{margin:0;color:var(--mute);font-size:13.5px}
+.top{display:flex;gap:10px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:6px 12px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--mute);white-space:nowrap;text-decoration:none}
+.pill i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.pill.live{color:var(--good)}.pill.live i{animation:pulse 1.6s infinite}
+.pill.wait{color:var(--acc)}
+a.pill{color:var(--ink)}a.pill:hover{background:var(--sunk)}
+@keyframes pulse{50%{opacity:.35}}
+main.wrap{padding-top:18px;padding-bottom:30px;display:grid;gap:18px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
+@media(max-width:860px){main.wrap{grid-template-columns:minmax(0,1fr)}.tagline{display:none}}
+.side{display:grid;gap:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--shadow)}
+.panel h2{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 10px;text-transform:uppercase;letter-spacing:.06em}
+.stage{position:relative;aspect-ratio:3/4;max-height:560px;margin:auto;background:#0b0f16;border-radius:12px;overflow:hidden}
+.stage #ov,.stage #video{position:absolute;inset:0;width:100%;height:100%}
+.stage #video{object-fit:fill}
+.cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:24px}
+.cover[hidden]{display:none}
+.qr{background:var(--panel);color:var(--ink);font-size:14px}
+.qr > b{font-size:18px}
+.qr #qrCode{padding:12px;background:#fff;border-radius:14px;border:1px solid var(--line)}
+.qr img{display:block;width:180px;height:180px}
+.qr span{color:var(--mute);max-width:30ch}
+.qr #qrPass{font:600 13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);background:var(--sunk);padding:4px 10px;border-radius:8px}
+.qr #qrPass:empty{display:none}
+.count{background:rgb(10 13 18/.45);color:#fff}
+.count b{font-size:120px;font-weight:800;line-height:1;letter-spacing:-.05em;font-variant-numeric:tabular-nums;animation:zoom 1s ease-out infinite}
+.count span{font-size:18px;font-weight:600}
+@keyframes zoom{from{transform:scale(1.25);opacity:.4}30%{transform:scale(1);opacity:1}}
+.over{background:rgb(10 13 18/.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff}
+.over small{font-size:13px;text-transform:uppercase;letter-spacing:.1em;opacity:.75;font-weight:600}
+.over b{font-size:72px;font-weight:800;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.over p{margin:0;font-size:15px;opacity:.9}
+.over em{font-style:normal;color:#fbbf24;font-weight:700}
+.pop{position:absolute;left:50%;top:38%;transform:translate(-50%,0);font-size:44px;font-weight:800;color:#4ade80;text-shadow:0 2px 10px rgb(0 0 0/.6);pointer-events:none;animation:rise .9s ease-out forwards;white-space:nowrap}
+.pop.bad{color:#fb923c;font-size:24px}.pop.big{color:#fbbf24}
+@keyframes rise{from{opacity:0;transform:translate(-50%,10px) scale(.8)}20%{opacity:1;transform:translate(-50%,0) scale(1.05)}to{opacity:0;transform:translate(-50%,-60px)}}
+.stage .msg{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:8px 14px;border-radius:12px;background:rgb(10 13 18/.6);color:#fff;font-size:13.5px;font-weight:500;text-align:center;pointer-events:none}
+.stage .msg:empty{display:none}
+.hud{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px}
+.stat{display:grid;justify-items:center;padding:8px 4px;border-radius:12px;background:var(--sunk)}
+.stat b{font-size:40px;font-weight:800;line-height:1.05;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.stat small{font-size:12px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.stat.low b{color:var(--bad)}
+.stat.hot b{color:var(--hot)}
+.task{display:grid;gap:12px}
+.task-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.task-name{font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.task-reps{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.task-reps small{font-size:16px;color:var(--mute);font-weight:600}
+.task .hint{font-size:13.5px;color:var(--mute);margin:0}
+.meter{height:12px;background:var(--sunk);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;border-radius:inherit;background:var(--good);transition:width .25s}
+.timebar i{background:var(--acc);transition:width .3s linear}
+.nextup{font-size:14px;color:var(--mute)}.nextup b{color:var(--ink)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:600 14px var(--font);min-height:40px;padding:8px 14px;border:0;background:var(--panel);color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--acc-soft);color:var(--acc)}
+.btn{font:600 14px var(--font);min-height:40px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.btn:hover{background:var(--sunk)}
+.btn.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.go:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.5;cursor:default}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.rules{font-size:13px;color:var(--mute);margin:10px 0 0}
+.list{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+.list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.list li:last-child{border-bottom:0}
+.list li.empty{color:var(--mute);display:block}
+.list .pts{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:10px;text-align:right;background:var(--good-soft);color:var(--good)}
+.tag.bad{background:var(--bad-soft);color:var(--bad)}.tag.off{background:var(--sunk);color:var(--mute)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:520px){.two{grid-template-columns:minmax(0,1fr)}.stat b{font-size:32px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand"><div class="logo" aria-hidden="true">⚡</div>
+    <div><h1>PoseCoach Challenge</h1><p class="tagline">Random tasks against the clock. Only good reps score.</p></div></div>
+  <div class="top"><a class="pill" href="/">← Coach</a><span class="pill" id="camState" role="status"><i></i><span>No camera</span></span></div>
+</div></header>
+<main class="wrap">
+  <div class="panel">
+    <div class="stage"><img id="video" alt="" hidden><canvas id="ov" width="480" height="640"></canvas>
+      <div class="msg" id="camMsg"></div>
+      <div class="cover qr" id="qr"><b>Connect your phone</b><div id="qrCode"></div>
+        <span>Scan with the <b>Arduino IoT Remote</b> app, then choose "Stream phone camera to UNO Q".</span><span id="qrPass"></span></div>
+      <div class="cover count" id="countdown" hidden><span>Get ready</span><b id="cd">3</b><span id="cdTask"></span></div>
+      <div class="cover over" id="final" hidden><small>Time!</small><b id="fScore">0</b><p id="fLine"></p><p id="fBest"></p></div>
+      <div id="pops"></div></div>
+  </div>
+  <div class="side">
+    <div class="panel hud">
+      <div class="stat" id="timeBox"><b id="time">1:00</b><small>Time</small></div>
+      <div class="stat"><b id="score">0</b><small>Score</small></div>
+      <div class="stat" id="comboBox"><b id="combo">x1</b><small id="streak">Combo</small></div>
+    </div>
+    <div class="panel task" aria-live="polite">
+      <div class="meter timebar"><i id="timeBar" style="width:100%"></i></div>
+      <div class="task-top"><span class="task-name" id="taskName">Ready?</span><span class="task-reps" id="taskReps"></span></div>
+      <div class="meter"><i id="taskBar" style="width:0"></i></div>
+      <p class="hint" id="taskHint">Pick a time and press Start. You get a random exercise and a number of reps; finish it for a bonus and the next one comes up.</p>
+      <div class="nextup" id="nextUp"></div>
+      <div class="controls">
+        <div class="seg" id="durations" role="group" aria-label="Duration"></div>
+        <button class="btn go" id="start">Start</button>
+        <button class="btn" id="stop" hidden>Stop</button>
+      </div>
+      <p class="rules" id="rules"></p>
+    </div>
+    <div class="two">
+      <div class="panel"><h2>This game</h2><ul class="list" id="feed"></ul></div>
+      <div class="panel"><h2>Best scores</h2><ul class="list" id="best"></ul></div>
+    </div>
+  </div>
+</main>
+
+<script src="libs/socket.io.min.js"></script>
+<script src="libs/qrcode.min.js"></script>
+<script src="libs/arduino.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const clock = s => { s = Math.ceil(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const plural = n => n === 1 ? '' : 's';
+
+let exercises = {};
+const name = k => (exercises[k] || {}).name || k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+const names = (k, n) => name(k) + (n === 1 ? '' : 's');
+
+// Sounds, made on the fly (no files). Browsers only allow them after a click, which Start is.
+let audio = null;
+function beep(freq, len = .12, when = 0) {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + when;
+  o.frequency.value = freq; o.type = 'triangle';
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.25, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len + .02);
+}
+const SOUND = {rep: () => beep(880), task: () => [660, 880, 1320].forEach((f, i) => beep(f, .14, i * .1)),
+  miss: () => beep(220, .2), tick: () => beep(520, .08), go: () => beep(1040, .3), end: () => [880, 660, 440].forEach((f, i) => beep(f, .2, i * .18))};
+
+function pop(text, cls = '') {
+  const el = document.createElement('div');
+  el.className = 'pop ' + cls; el.textContent = text;
+  $('pops').appendChild(el);
+  setTimeout(() => el.remove(), 950);
+}
+
+// Camera picture and skeleton, as on the coach page.
+const ui = new WebUI();
+let bones = [], cam = 'disconnected';
+const video = $('video');
+function showVideo(on) {
+  if (on === !video.hidden) return;
+  video.hidden = !on;
+  if (on) video.src = '/stream?' + Date.now(); else video.removeAttribute('src');
+}
+video.onerror = () => { video.hidden = true; video.removeAttribute('src'); };
+const CAM = {streaming: ['live', 'Camera live'], connected: ['wait', 'Phone connected'], paused: ['', 'Camera paused'], disconnected: ['', 'No camera']};
+let phase = 'idle';
+const showQr = () => { $('qr').hidden = cam === 'streaming' || cam === 'connected' || phase === 'countdown' || phase === 'done'; };
+function showCam(status) {
+  cam = status;
+  const [cls, label] = CAM[status] || CAM.disconnected;
+  $('camState').className = 'pill ' + cls;
+  $('camState').lastElementChild.textContent = label;
+  showVideo(status === 'streaming');
+  showQr();
+  if (status !== 'streaming') $('ov').getContext('2d').clearRect(0, 0, 480, 640);
+}
+ui.on_message('welcome', m => {
+  bones = m.bones || [];
+  exercises = Object.fromEntries((m.exercises || []).map(e => [e.key, e]));
+  $('qrCode').innerHTML = '';
+  new QRCode($('qrCode'), {text: `https://cloud.arduino.cc/installmobileapp?otp=${m.secret}&protocol=${m.protocol}&ip=${m.ip}&port=${m.port}`, width: 180, height: 180, correctLevel: QRCode.CorrectLevel.L});
+  $('qrPass').textContent = `Password: ${m.secret}`;
+  showCam(m.status);
+  last = null;
+});
+ui.on_message('camera_status', m => showCam(m.status));
+let target = null;
+ui.on_message('pose', p => {
+  if (cam !== 'streaming') showCam('streaming');
+  showVideo(true);
+  const cv = $('ov'), cx = cv.getContext('2d');
+  cx.clearRect(0, 0, cv.width, cv.height);
+  const onTask = target && p.active === target;
+  cx.lineWidth = 5; cx.lineCap = 'round'; cx.strokeStyle = !p.seen ? '#fb923c' : onTask || !target ? '#4ade80' : '#60a5fa';
+  cx.shadowColor = 'rgba(0,0,0,.6)'; cx.shadowBlur = 4;
+  for (const [a, b] of bones) if (p.pts[a][2] > .3 && p.pts[b][2] > .3) { cx.beginPath(); cx.moveTo(p.pts[a][0] * cv.width, p.pts[a][1] * cv.height); cx.lineTo(p.pts[b][0] * cv.width, p.pts[b][1] * cv.height); cx.stroke(); }
+  const hint = !target ? '' : !p.active ? `Get into position for ${name(target).toLowerCase()}s.`
+    : p.active !== target ? `I see ${name(p.active).toLowerCase()}s: switch to ${name(target).toLowerCase()}s!`
+    : p.seen ? '' : 'Step back: I can\'t see all the joints.';
+  if ($('camMsg').textContent !== hint) $('camMsg').textContent = hint;
+});
+
+// Game state from the board.
+let secs = +(localStorage.getItem('pc-challenge-secs') || 60), last = null, prev = null;
+function durations(list) {
+  if (!list.includes(secs)) secs = list[0];
+  $('durations').innerHTML = list.map(s => `<button data-s="${s}" aria-pressed="${s === secs}">${s / 60} min</button>`).join('');
+}
+$('durations').onclick = e => {
+  const s = +e.target.dataset.s; if (!s) return;
+  secs = s; localStorage.setItem('pc-challenge-secs', s);
+  for (const b of $('durations').children) b.setAttribute('aria-pressed', +b.dataset.s === s);
+};
+$('start').onclick = () => {
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  audio.resume();
+  fetch('/challenge/start?secs=' + secs, {method: 'POST'}).catch(() => {});
+};
+$('stop').onclick = () => fetch('/challenge/stop', {method: 'POST'}).catch(() => {});
+
+function events(s) {
+  // Sounds and pop-ups for what happened since the last poll.
+  if (!prev || prev.phase === 'idle' && s.phase !== 'idle') { prev = s; return; }
+  if (s.phase === 'countdown' && Math.ceil(s.left) !== Math.ceil(prev.left)) SOUND.tick();
+  if (prev.phase === 'countdown' && s.phase === 'running') { SOUND.go(); pop('GO!', 'big'); }
+  if (prev.phase === 'running' && s.phase === 'done') SOUND.end();
+  const fresh = s.feed.filter(f => !prev.feed.some(o => o.t === f.t && o.exercise === f.exercise));
+  for (const f of fresh) {
+    if (f.task_done) { SOUND.task(); pop(`+${f.points} task done!`, 'big'); }
+    else if (f.points) { SOUND.rep(); pop('+' + f.points); }
+    else if (f.exercise === (prev.task || {}).exercise) { SOUND.miss(); pop(f.why, 'bad'); }
+  }
+  prev = s;
+}
+
+function render(s) {
+  const playing = s.phase === 'countdown' || s.phase === 'running';
+  phase = s.phase; showQr();
+  target = s.phase === 'running' && s.task ? s.task.exercise : null;
+  $('start').hidden = playing; $('durations').hidden = playing; $('stop').hidden = !playing;
+  $('start').textContent = s.phase === 'done' ? 'Play again' : 'Start';
+
+  const left = s.phase === 'running' ? s.left : s.phase === 'countdown' ? s.secs : s.phase === 'done' ? 0 : secs;
+  $('time').textContent = clock(left);
+  $('timeBox').classList.toggle('low', s.phase === 'running' && s.left <= 10);
+  $('timeBar').style.width = (s.phase === 'running' ? s.left / s.secs * 100 : s.phase === 'done' ? 0 : 100) + '%';
+  $('score').textContent = s.score;
+  $('combo').textContent = 'x' + s.multiplier;
+  $('comboBox').classList.toggle('hot', s.multiplier > 1);
+  $('streak').textContent = s.streak ? `${s.streak} in a row` : 'Combo';
+
+  $('countdown').hidden = s.phase !== 'countdown';
+  if (s.phase === 'countdown') {
+    $('cd').textContent = Math.max(1, Math.ceil(s.left));
+    $('cdTask').textContent = s.task ? `First: ${s.task.reps} ${names(s.task.exercise, s.task.reps).toLowerCase()}` : '';
+  }
+  $('final').hidden = s.phase !== 'done';
+  if (s.phase === 'done') {
+    $('fScore').textContent = s.score;
+    $('fLine').textContent = `${s.valid} good rep${plural(s.valid)} · ${s.tasks_done} task${plural(s.tasks_done)} · best combo ${s.best_streak}`;
+    $('fBest').innerHTML = s.rank === 1 && s.score > 0 ? '<em>New best score!</em>' : s.rank ? `#${s.rank} of your best · top ${s.best[0].score}` : `Best: ${s.best[0].score}`;
+  }
+
+  if (s.task && s.phase !== 'idle') {
+    const t = s.task, e = exercises[t.exercise] || {};
+    $('taskName').textContent = names(t.exercise, 2);
+    $('taskReps').innerHTML = `${t.done}<small> / ${t.reps}</small>`;
+    $('taskBar').style.width = t.done / t.reps * 100 + '%';
+    $('taskHint').textContent = s.phase === 'done' ? 'Game over. Press Play again for a new set of tasks.' : e.setup ? 'Phone: ' + e.setup : '';
+    $('nextUp').innerHTML = s.next && s.phase !== 'done' ? `Next: <b>${s.next.reps} ${esc(names(s.next.exercise, s.next.reps).toLowerCase())}</b>` : '';
+  } else {
+    $('taskName').textContent = 'Ready?'; $('taskReps').innerHTML = ''; $('taskBar').style.width = 0; $('nextUp').innerHTML = '';
+    $('taskHint').textContent = 'Pick a time and press Start. You get a random exercise and a number of reps; finish it for a bonus and the next one comes up.';
+  }
+  const r = s.rules;
+  $('rules').textContent = `${r.rep} points per good rep of the task's exercise, x2 after ${r.combo_step} in a row` + (r.combo_max > 2 ? `, up to x${r.combo_max}. ` : '. ') +
+    `+${r.bonus} for each finished task. A bad rep breaks the combo; other exercises don't count.`;
+
+  $('feed').innerHTML = s.feed.length ? s.feed.slice().reverse().map(f => `<li><span>${esc(name(f.exercise))} <small style="color:var(--mute)">${clock(f.t)}</small></span>
+    <span class="${f.points ? 'pts' : 'tag ' + (f.why === 'Wrong exercise' ? 'off' : 'bad')}">${f.points ? '+' + f.points + (f.task_done ? ' ✓' : '') : esc(f.why)}</span></li>`).join('')
+    : '<li class="empty">Your reps show up here during a game.</li>';
+  $('best').innerHTML = s.best.length ? s.best.map((b, i) => `<li><span>${i + 1}. ${b.valid} rep${plural(b.valid)}, ${b.tasks} task${plural(b.tasks)} · ${b.secs / 60} min</span><span class="pts">${b.score}</span></li>`).join('')
+    : '<li class="empty">No games yet.</li>';
+}
+
+const poll = async () => {
+  try {
+    const s = await (await fetch('/challenge')).json();
+    if (!$('durations').children.length) durations(s.durations);
+    events(s);
+    const j = JSON.stringify(s);
+    if (j !== last) { last = j; render(s); }
+  } catch (e) {}
+  setTimeout(poll, 250);
+};
+poll();
+}
+</script>
+</body>
+</html>

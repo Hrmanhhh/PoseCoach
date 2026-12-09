@@ -9,11 +9,14 @@ from arduino.app_peripherals.camera import WebSocketCamera
 from body import BONES
 from posecam import PoseModel
 from coach import Coach, catalog
+from challenge import Challenge
 from video import Preview
 
 CAMERA_FPS = 15
 
 coach = Coach()
+challenge = Challenge()
+coach.listeners.append(challenge.on_rep)
 model = PoseModel()
 preview = Preview(fps=CAMERA_FPS)
 shown = None
@@ -22,6 +25,9 @@ ui = WebUI()
 ui.expose_api("GET", "/coach", coach.state)
 ui.expose_api("POST", "/coach/reset", coach.reset)
 ui.expose_api("GET", "/stream", preview.response)
+ui.expose_api("GET", "/challenge", challenge.state)
+ui.expose_api("POST", "/challenge/start", challenge.start)
+ui.expose_api("POST", "/challenge/stop", challenge.stop)
 
 secret = "".join(secrets.choice("0123456789") for _ in range(6))
 camera = WebSocketCamera(secret=secret, encrypt=True, resolution=(480, 640), fps=CAMERA_FPS)
