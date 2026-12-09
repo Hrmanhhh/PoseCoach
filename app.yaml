@@ -1,6 +1,7 @@
 name: Rep Counter
-description: Counts exercise reps with the Modulino Movement, flags shallow reps, and shows a live dashboard
+description: Squat form coach. The phone camera (Arduino IoT Remote) and the Modulino Movement feed the board, which finds the pose, trains a personal model and scores every rep
 icon: 💪
-ports: []
+ports:
+  - 8080  # phone camera stream (WebSocketCamera)
 bricks:
 - arduino:web_ui: {}
