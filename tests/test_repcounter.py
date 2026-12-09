@@ -40,6 +40,22 @@ class RepCounterTest(unittest.TestCase):
         self.cam.hold(synth.squat(thigh=3, knee=178, lean=3), 1)
         self.assertEqual(self.counter.count, 0)
 
+    def test_rep_time_when_first_seen_mid_rep(self):
+        self.cam.t = 8000.0  # the board clock counts from boot, not from app start
+        for d in (60, 75, 90, 90, 70, 45, 20, 3, 3, 3):
+            self.cam.frame(synth.squat(thigh=d, knee=178 - d, lean=20))
+        self.assertEqual(len(self.cam.reps), 1)
+        self.assertLess(self.cam.reps[0]["secs"], 1)
+
+    def test_rep_time_after_a_long_half_bent_hold(self):
+        self.cam.squat()
+        self.cam.hold(synth.squat(thigh=30, knee=150, lean=10), 120)
+        self.cam.rep(synth.squat, thigh=(30, 90), knee=(150, 85), lean=(10, 30))
+        self.cam.hold(synth.squat(thigh=3, knee=178, lean=3), 1)
+        self.assertEqual(len(self.cam.reps), 2)
+        for r in self.cam.reps:
+            self.assertLess(r["secs"], 3.5)
+
     def test_pushups(self):
         self.counter = RepCounter("pushup")
         self.cam = Cam(self.counter)
