@@ -14,15 +14,18 @@ from arduino.app_peripherals.camera import WebSocketCamera
 from body import BONES
 from posecam import PoseModel
 from coach import Coach, catalog
+from video import Preview
 
 coach = Coach()
 model = PoseModel()
+preview = Preview()  # the camera picture for the page
 shown = None  # last (reps, bar) sent to the LED matrix
 
 # ---- web page
 ui = WebUI()
 ui.expose_api("GET", "/coach", coach.state)
 ui.expose_api("POST", "/coach/reset", coach.reset)
+ui.expose_api("GET", "/stream", preview.response)  # MJPEG: <img src="/stream">
 
 # ---- phone camera (Arduino IoT Remote app: scan the QR code shown on the page)
 secret = "".join(secrets.choice("0123456789") for _ in range(6))
@@ -68,6 +71,7 @@ def pose_step():
     if frame is None:
         return
     t = time.monotonic()  # board clock: rep timing comes from these stamps
+    preview.publish(frame, t)
     body = model.detect(cv2.cvtColor(frame, cv2.COLOR_BGRA2RGB if frame.ndim == 3 and frame.shape[2] == 4 else cv2.COLOR_BGR2RGB))
     now = coach.on_frame(t, body)
     show_on_matrix()

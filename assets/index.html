@@ -8,7 +8,7 @@
 <style>
 /* VOICE everyday: a coach's tool, clear and encouraging
    IDEA a gym whiteboard + a camera readout: big rep count beside what the camera sees
-   PICTURE the skeleton the board found, live
+   PICTURE the camera picture with the skeleton the board found on top, live
    COLOUR sky #4fb3e8 field, ink #10223a, orange #ff7a1a for bad reps, white panels
    TYPE Outfit 700 for numbers and titles, Inter for text
    LAYOUT laptop: camera left; exercise now, count, stats table and rep log right; phone: stacked */
@@ -23,7 +23,8 @@ main{padding:20px max(5vw,16px) 40px;max-width:1240px;margin:auto;display:grid;g
 @media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
 .stage{position:relative;aspect-ratio:3/4;max-height:520px;margin:auto;background:#10223a;border-radius:10px;overflow:hidden}
-.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.stage canvas,.stage img{position:absolute;inset:0;width:100%;height:100%}
+.stage img{object-fit:fill}  /* the keypoints are in 0..1 of the camera frame: stretch it to the stage like them */
 .qr{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#fff;color:#10223a;text-align:center;padding:16px;font-size:14px}
 .qr[hidden]{display:none}
 .qr b{font:700 18px Outfit,sans-serif}
@@ -59,7 +60,7 @@ tr.on td{background:color-mix(in srgb,var(--sky) 15%,transparent);font-weight:60
 </header>
 <main>
   <div class="panel">
-    <div class="stage"><canvas id="ov" width="480" height="640"></canvas>
+    <div class="stage"><img id="video" alt="" hidden><canvas id="ov" width="480" height="640"></canvas>
       <div class="msg" id="camMsg"></div>
       <div class="qr" id="qr"><b>Connect your phone</b><div id="qrCode"></div>
         <span>Scan with the <b>Arduino IoT Remote</b> app, then choose "Stream phone camera to UNO Q".</span><span id="qrPass"></span></div></div>
@@ -102,8 +103,17 @@ function showActive(key) {
 // ---- phone camera: pairing QR and the skeleton the board found
 const ui = new WebUI();
 let bones = [], cam = 'disconnected';
+// the camera picture: an MJPEG stream from the board, opened while the phone streams
+const video = $('video');
+function showVideo(on) {
+  if (on === !video.hidden) return;
+  video.hidden = !on;
+  if (on) video.src = '/stream?' + Date.now(); else video.removeAttribute('src');
+}
+video.onerror = () => { video.hidden = true; video.removeAttribute('src'); };  // the next pose message opens it again
 function showCam(status) {
   cam = status;
+  showVideo(status === 'streaming');
   $('qr').hidden = status === 'streaming' || status === 'connected';
   if (status !== 'streaming') { $('ov').getContext('2d').clearRect(0, 0, 480, 640); $('camMsg').textContent = status === 'paused' ? 'Phone camera paused.' : ''; }
 }
@@ -119,9 +129,11 @@ ui.on_message('welcome', m => {
 ui.on_message('camera_status', m => showCam(m.status));
 ui.on_message('pose', p => {
   if (cam !== 'streaming') showCam('streaming');
+  showVideo(true);
   const cv = $('ov'), cx = cv.getContext('2d');
   cx.clearRect(0, 0, cv.width, cv.height);
-  cx.lineWidth = 4; cx.strokeStyle = p.seen ? '#4fb3e8' : '#ff7a1a';
+  cx.lineWidth = 5; cx.lineCap = 'round'; cx.strokeStyle = p.seen ? '#4fb3e8' : '#ff7a1a';
+  cx.shadowColor = 'rgba(0,0,0,.6)'; cx.shadowBlur = 4;
   for (const [a, b] of bones) if (p.pts[a][2] > .3 && p.pts[b][2] > .3) { cx.beginPath(); cx.moveTo(p.pts[a][0] * cv.width, p.pts[a][1] * cv.height); cx.lineTo(p.pts[b][0] * cv.width, p.pts[b][1] * cv.height); cx.stroke(); }
   const units = (exercises[p.active] || {}).units || {};
   const hint = !p.active ? 'Get into position: I\'ll work out the exercise.'
