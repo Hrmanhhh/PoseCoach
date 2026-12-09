@@ -1,2 +1,5 @@
-# MediaPipe Pose Full runs on the board (python/posecam.py)
+# MediaPipe Pose Full runs on the board (python/posecam.py).
+# MediaPipe asks for opencv-contrib-python, whose PyPI build would shadow the board's own OpenCV (cv2)
+# and fails without libGL. The empty stand-in below satisfies the requirement so cv2 stays the board's.
+opencv-contrib-python @ file:///app/python/stubs/opencv_contrib_python-0.0.0-py3-none-any.whl
 mediapipe==1.3.0
