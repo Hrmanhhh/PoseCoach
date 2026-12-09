@@ -18,12 +18,64 @@ The LED matrix shows the total count, and a web page shows the camera picture wi
 
 Everything runs on the UNO Q. The phone is only a camera, and the web page only shows what the board decided.
 
+### Architecture
+
+```mermaid
+flowchart LR
+  subgraph phone["Phone"]
+    remote["Arduino IoT Remote<br/>camera"]
+  end
+
+  subgraph board["Arduino UNO Q"]
+    subgraph mpu["Linux side: App Lab Python app (python/)"]
+      cam["WebSocketCamera<br/>port 8080"]
+      loop["main.py<br/>frame loop, ~9 fps"]
+      model["posecam.py<br/>MoveNet Lightning on LiteRT"]
+      coach["coach.py<br/>exercise, reps, stats"]
+      video["video.py<br/>MJPEG, 6 fps"]
+      web["Web UI brick<br/>port 7000"]
+    end
+    subgraph mcu["Microcontroller side (sketch/)"]
+      led["sketch.ino<br/>LED matrix"]
+    end
+  end
+
+  subgraph browser["Browser"]
+    page["assets/index.html"]
+  end
+
+  remote -- "camera frames,<br/>encrypted WebSocket" --> cam
+  cam --> loop
+  loop <--> model
+  loop --> coach
+  loop --> video
+  loop -- "Bridge: show(count, bar)" --> led
+  coach -- "GET /coach" --> web
+  video -- "GET /stream" --> web
+  loop -- "socket: welcome, pose,<br/>camera_status" --> web
+  web <--> page
+  page -. "QR code to pair the phone" .-> remote
 ```
-phone camera ─► posecam.py ─► body.py ─► coach.py ─────────────► LED matrix (sketch) + web page
-                 MoveNet        keypoints   which exercise (by posture,
-                 (LiteRT)       + geometry  exercises.py), its reps
-                                            (repcounter.py) and stats
+
+### What happens to each frame
+
+```mermaid
+flowchart TD
+  frame["Camera frame"] --> detect["posecam.py: PoseModel.detect()<br/>17 keypoints with scores"]
+  detect --> body["body.py: Body<br/>angles, tilts, frontal(), split()"]
+  body --> classify["exercises.py: classify()<br/>first exercise whose posture fits"]
+  classify --> vote{"coach.py: same exercise in<br/>5 of the last 9 frames?"}
+  vote -- "yes" --> active["it becomes the active exercise"]
+  vote -- "no" --> keep["keep the active exercise"]
+  active --> count
+  keep --> count
+  count["repcounter.py: the active exercise's counter<br/>signal passes start, then back under end = 1 rep"]
+  count --> judge["each check judged on its worst value in the rep<br/>Good, or what to fix"]
+  judge --> stats["coach.py: per-exercise stats and rep log"]
+  stats --> out["page and LED matrix"]
 ```
+
+### The pieces
 
 - **`posecam.py`:** MoveNet SinglePose Lightning (`python/models/movenet_lightning_f16.tflite`, run with LiteRT) finds the body in each frame, about 9 fps on the board. (MediaPipe can't run here: its builds need a newer ARM CPU than the UNO Q's.)
 - **`body.py`:** the 17 keypoints by name, which of them can be trusted, which side faces the camera, angles and distances, and posture measures: how much you face the camera (`frontal`) and how far apart your feet are front to back (`split`).
