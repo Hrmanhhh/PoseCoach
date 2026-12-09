@@ -48,23 +48,24 @@ main.wrap{padding-top:18px;padding-bottom:40px;display:grid;gap:18px;grid-templa
 .stage .msg{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:8px 14px;border-radius:12px;background:rgb(10 13 18/.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;font-size:13.5px;font-weight:500;text-align:center;pointer-events:none}
 .stage .msg:empty{display:none}
 .note{font-size:13.5px;color:var(--mute);margin:12px 2px 0}
-.hero{display:grid;gap:14px}
-.hero-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.now{display:inline-flex;align-items:center;font-size:15px;font-weight:700;padding:6px 14px;border-radius:99px;background:var(--acc-soft);color:var(--acc)}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;align-items:center;padding:14px 18px}
+.hero-mid{display:grid;gap:10px;justify-items:start}
+@media(max-width:520px){.hero{grid-template-columns:auto minmax(0,1fr);gap:14px 18px}.hero .btn{grid-column:1/-1}}
+.now{display:inline-flex;align-items:center;font-size:14px;font-weight:700;padding:5px 12px;border-radius:99px;background:var(--acc-soft);color:var(--acc);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .now.idle{background:var(--sunk);color:var(--mute)}
-.big{display:flex;align-items:baseline;gap:12px}
-.big #count{font-size:clamp(64px,9vw,104px);font-weight:800;line-height:.95;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
-.big small{font-size:15px;color:var(--mute);font-weight:500}
-.depth{display:grid;gap:6px}
-.depth span{font-size:13px;color:var(--mute);font-weight:500}
-.meter{height:10px;background:var(--sunk);border-radius:99px;overflow:hidden}
+.big{display:grid;justify-items:center;min-width:72px}
+.big #count{font-size:56px;font-weight:800;line-height:1;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.big small{font-size:12.5px;color:var(--mute);font-weight:500;white-space:nowrap}
+.depth{display:flex;align-items:center;gap:10px;width:100%}
+.depth span{font-size:12.5px;color:var(--mute);font-weight:500;white-space:nowrap}
+.meter{flex:1;height:8px;background:var(--sunk);border-radius:99px;overflow:hidden}
 .meter i{display:block;height:100%;border-radius:inherit;background:var(--acc);transition:width .15s linear}
 .btn{font:600 14px var(--font);min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;transition:background .15s,border-color .15s}
 .btn:hover{background:var(--sunk)}
 .btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .scroll{overflow-x:auto;margin:0 -4px}
 table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
 tbody tr:last-child td{border-bottom:0}
 th{font-size:12px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -78,6 +79,12 @@ tr.on td:first-child{border-radius:8px 0 0 8px}tr.on td:last-child{border-radius
 .log li span small{display:block;color:var(--mute);font-size:12.5px;font-weight:400;margin-top:1px}
 .tag{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap;background:var(--good-soft);color:var(--good)}
 .tag.bad{background:var(--bad-soft);color:var(--bad)}
+@media(min-width:861px){
+  main.wrap{padding-bottom:20px}
+  .side{height:calc(100dvh - 112px);min-height:480px;grid-template-rows:auto auto minmax(160px,1fr)}
+  .side>.panel:last-child{display:flex;flex-direction:column;min-height:0}
+  .side .log{max-height:none;flex:1;min-height:0}
+}
 .log li.empty{display:block;color:var(--mute);padding:16px 0;font-size:14px}
 </style>
 </head>
@@ -97,9 +104,10 @@ tr.on td:first-child{border-radius:8px 0 0 8px}tr.on td:last-child{border-radius
   </div>
   <div class="side">
     <div class="panel hero">
-      <div class="hero-top"><div class="now idle" id="now" role="status">Waiting for you</div><button class="btn" id="reset">Start over</button></div>
       <div class="big"><span id="count">0</span><small id="sub">reps</small></div>
-      <div class="depth"><span>This rep</span><div class="meter"><i id="bar" style="width:0"></i></div></div>
+      <div class="hero-mid"><div class="now idle" id="now" role="status">Waiting for you</div>
+        <div class="depth"><span>This rep</span><div class="meter"><i id="bar" style="width:0"></i></div></div></div>
+      <button class="btn" id="reset">Start over</button>
     </div>
     <div class="panel">
       <h2>Exercises</h2>

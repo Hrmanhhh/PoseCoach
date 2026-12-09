@@ -29,10 +29,10 @@ flowchart LR
   subgraph board["Arduino UNO Q"]
     subgraph mpu["Linux side: App Lab Python app (python/)"]
       cam["WebSocketCamera<br/>port 8080"]
-      loop["main.py<br/>frame loop, ~9 fps"]
+      loop["main.py<br/>camera loop 15 fps + pose thread ~9 fps"]
       model["posecam.py<br/>MoveNet Lightning on LiteRT"]
       coach["coach.py<br/>exercise, reps, stats"]
-      video["video.py<br/>MJPEG, 6 fps"]
+      video["video.py<br/>MJPEG, 15 fps"]
       web["Web UI brick<br/>port 7000"]
     end
     subgraph mcu["Microcontroller side (sketch/)"]
@@ -82,7 +82,7 @@ flowchart TD
 - **`exercises.py`:** one entry per exercise: the joints it needs in view, the posture it is done in (`fits`: lying with straight legs, lying with knees up, standing side-on, split stance, facing the camera), its *signal* (a number that is ~0 at rest and grows through a rep, such as the thigh angle for squats), where a rep starts and ends, and the checks each rep must pass. `classify()` gives a frame's exercise.
 - **`coach.py`:** classifies every frame; the exercise most frames of the last second agree on becomes the active one, and only its counter gets the frames. Keeps per-exercise reps, good reps, average time and main issue, and a log of the last 50 reps.
 - **`repcounter.py`:** the same rep logic for every exercise: low-pass the signal, find reps, measure each check across the rep and judge its worst value. A rep the camera mostly missed is marked "Camera lost you".
-- **`video.py`:** the camera picture for the page as an MJPEG stream, made from the frames the pose loop already has (6 fps, 360 px wide, so it costs little CPU and never takes frames from the model).
+- **`video.py`:** the camera picture for the page as an MJPEG stream, made from every camera frame on its own thread, so the picture runs at the camera rate (15 fps, 360 px wide) instead of waiting for the model, and the model always works on the newest frame.
 - **`main.py`:** wires the camera, model, coach, video, LED matrix and page together. API: `GET /coach`, `GET /stream` (MJPEG), `POST /coach/reset`, plus `welcome`, `pose` and `camera_status` messages over the web UI socket.
 
 ### Adding an exercise
@@ -106,4 +106,7 @@ python tests/test_video.py
 
 ## Deploy to the board
 
-`scripts/deploy-board.sh [branch]` sends a committed branch to the board over SSH and checks it out there.
+`scripts/deploy-board.sh [-b board-ip] [-y] [branch]` sends a committed branch to the board over SSH and checks it out there.
+
+Without `-b` it lists the boards App Lab is connected to and the ones you deployed to before, and you pick one.
+It then shows the board's hostname and asks before sending anything (`-y` skips that question).
