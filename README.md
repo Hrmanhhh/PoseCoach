@@ -85,7 +85,7 @@ flowchart TD
 
 ### The pieces
 
-- **`posecam.py`:** MoveNet SinglePose Lightning (`python/models/movenet_lightning_f16.tflite`, run with LiteRT) finds the body in each frame, about 9 fps on the board. (MediaPipe can't run here: its builds need a newer ARM CPU than the UNO Q's.)
+- **`posecam.py`:** MoveNet SinglePose Lightning (`python/models/movenet_lightning_int8.tflite`, int8 because the UNO Q's Cortex-A53 has no fp16 maths, run with LiteRT) finds the body in each frame. (MediaPipe can't run here: its builds need a newer ARM CPU than the UNO Q's.)
 - **`body.py`:** the 17 keypoints by name, which of them can be trusted, which side faces the camera, angles and distances, and posture measures: how much you face the camera (`frontal`) and how far apart your feet are front to back (`split`).
 - **`exercises.py`:** one entry per exercise: the joints it needs in view, the posture it is done in (`fits`: lying with straight legs, lying with knees up, standing side-on, split stance, facing the camera), its *signal* (a number that is ~0 at rest and grows through a rep, such as the thigh angle for squats), where a rep starts and ends, and the checks each rep must pass. `classify()` gives a frame's exercise.
 - **`coach.py`:** classifies every frame; the exercise most frames of the last second agree on becomes the active one, and only its counter gets the frames. Keeps per-exercise reps, good reps, average time and main issue, and a log of the last 50 reps.
