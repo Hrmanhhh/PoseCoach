@@ -1,39 +1,43 @@
 # 💪 PoseCoach
 
-An exercise coach for the Arduino UNO Q that needs only your phone's camera. Pick an exercise
-(squat, push-up, jumping jack); the board finds your pose, counts the reps and says what to fix in each one.
-The LED matrix shows the count, and a web page shows the camera's view and every rep.
+An exercise coach for the Arduino UNO Q that needs only your phone's camera. Just start moving: the board
+finds your pose, works out which exercise you are doing (squat, lunge, push-up, sit-up or jumping jack),
+counts the reps, says what to fix in each one and keeps stats per exercise.
+The LED matrix shows the total count, and a web page shows the camera's view, the stats and every rep.
 
 ## Setup
 
 1. Run the app from App Lab.
 2. Open the page from App Lab (the web UI link), or browse to `http://<board-ip>:7000`.
 3. Install **Arduino IoT Remote** on your phone, scan the QR code on the page and choose "Stream phone camera to UNO Q".
-4. Pick the exercise, put the phone where the page says (side-on for squats and push-ups, facing you for jumping jacks) and go.
-   **Start over** clears the count.
+4. Put the phone 2 to 3 m away: side-on for squats, lunges, push-ups and sit-ups, facing you for jumping jacks.
+   Get into position; after about a second the page shows which exercise it sees, then counts. Switch exercises
+   whenever you like. **Start over** clears the counts and stats.
 
 ## How it works
 
 Everything runs on the UNO Q. The phone is only a camera, and the web page only shows what the board decided.
 
 ```
-phone camera ─► posecam.py ─► body.py ─► repcounter.py ─► LED matrix (sketch) + web page
-                 MoveNet        keypoints   counts and judges
-                 (LiteRT)       + geometry  reps of the exercise
-                                            defined in exercises.py
+phone camera ─► posecam.py ─► body.py ─► coach.py ─────────────► LED matrix (sketch) + web page
+                 MoveNet        keypoints   which exercise (by posture,
+                 (LiteRT)       + geometry  exercises.py), its reps
+                                            (repcounter.py) and stats
 ```
 
 - **`posecam.py`:** MoveNet SinglePose Lightning (`python/models/movenet_lightning_f16.tflite`, run with LiteRT) finds the body in each frame, about 9 fps on the board. (MediaPipe can't run here: its builds need a newer ARM CPU than the UNO Q's.)
-- **`body.py`:** the 17 keypoints by name, which of them can be trusted, which side faces the camera, and angles and distances between them.
-- **`exercises.py`:** one entry per exercise: the joints it needs in view, its *signal* (a number that is ~0 at rest and grows through a rep, such as the thigh angle for squats), where a rep starts and ends, and the checks each rep must pass.
+- **`body.py`:** the 17 keypoints by name, which of them can be trusted, which side faces the camera, angles and distances, and posture measures: how much you face the camera (`frontal`) and how far apart your feet are front to back (`split`).
+- **`exercises.py`:** one entry per exercise: the joints it needs in view, the posture it is done in (`fits`: lying with straight legs, lying with knees up, standing side-on, split stance, facing the camera), its *signal* (a number that is ~0 at rest and grows through a rep, such as the thigh angle for squats), where a rep starts and ends, and the checks each rep must pass. `classify()` gives a frame's exercise.
+- **`coach.py`:** classifies every frame; the exercise most frames of the last second agree on becomes the active one, and only its counter gets the frames. Keeps per-exercise reps, good reps, average time and main issue, and a log of the last 50 reps.
 - **`repcounter.py`:** the same rep logic for every exercise: low-pass the signal, find reps, measure each check across the rep and judge its worst value. A rep the camera mostly missed is marked "Camera lost you".
-- **`main.py`:** wires the camera, model, counter, LED matrix and page together. API: `GET /coach`, `POST /exercise?key=`, `POST /coach/reset`, plus `welcome`, `pose` and `camera_status` messages over the web UI socket.
+- **`main.py`:** wires the camera, model, coach, LED matrix and page together. API: `GET /coach`, `POST /coach/reset`, plus `welcome`, `pose` and `camera_status` messages over the web UI socket.
 
 ### Adding an exercise
 
-Add an `Exercise` to `python/exercises.py` and put it in `EXERCISES`: the page's picker shows it at once.
-Add a synthetic pose for it in `tests/synth.py` and a test in `tests/test_exercises.py`.
-The thresholds are first guesses: tune them on real reps.
+Add an `Exercise` to `python/exercises.py`, put it in `EXERCISES` and in `CLASSIFY_ORDER` (more specific postures first).
+Its `fits` must not match the other exercises' postures. Add a synthetic pose for it in `tests/synth.py`, and tests
+in `tests/test_exercises.py` (including `test_classify_by_posture`) and `tests/test_coach.py`.
+The page and the stats pick it up on their own. The thresholds are first guesses: tune them on real reps.
 
 ## Tests
 
@@ -43,6 +47,7 @@ On a PC (no board, LiteRT not needed):
 python tests/test_body.py
 python tests/test_exercises.py
 python tests/test_repcounter.py
+python tests/test_coach.py
 ```
 
 ## Deploy to the board

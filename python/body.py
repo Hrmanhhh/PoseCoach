@@ -55,3 +55,20 @@ class Body:
     def dist(self, a, b):
         (ax, ay), (bx, by) = self._xy(a), self._xy(b)
         return math.hypot(bx - ax, by - ay)
+
+    # ---- posture, for telling exercises apart
+    def frontal(self):
+        """Shoulder width / torso length: ~0.7+ facing the camera, ~0.2 or less side-on (0 if a side is hidden)."""
+        if not all(self.found(p + j) for p in ("left_", "right_") for j in ("shoulder", "hip")):
+            return 0.0
+        torso = (self.dist("left_shoulder", "left_hip") + self.dist("right_shoulder", "right_hip")) / 2
+        return self.dist("left_shoulder", "right_shoulder") / (torso or 1e-6)
+
+    def split(self):
+        """Front-to-back distance between the feet / leg length: ~0 feet together side-on, ~0.6+ in a lunge
+        (0 if a leg is hidden)."""
+        if not all(self.found(p + j) for p in ("left_", "right_") for j in ("hip", "ankle")):
+            return 0.0
+        leg = (self.dist("left_hip", "left_ankle") + self.dist("right_hip", "right_ankle")) / 2
+        (lx, _), (rx, _) = self._xy("left_ankle"), self._xy("right_ankle")
+        return abs(lx - rx) / (leg or 1e-6)

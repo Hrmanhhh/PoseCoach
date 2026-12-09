@@ -44,7 +44,39 @@ def pushup(elbow=170, body=178, side="left_"):
     reach = 2 * 0.12 * math.sin(math.radians(elbow / 2))
     wr = (sh[0], sh[1] + reach)
     el = (sh[0] - 0.12 * math.cos(math.radians(elbow / 2)), sh[1] + reach / 2)
-    return make({"shoulder": sh, "elbow": el, "wrist": wr, "hip": hip, "ankle": an}, side=side)
+    kn = ((hip[0] + an[0]) / 2, (hip[1] + an[1]) / 2)
+    return make({"shoulder": sh, "elbow": el, "wrist": wr, "hip": hip, "knee": kn, "ankle": an}, side=side)
+
+
+def _knee(hip, ankle, leg, forward):
+    """Knee of a two-link leg (thigh = shin = leg) from hip to ankle, bending towards +x if forward."""
+    dx, dy = ankle[0] - hip[0], ankle[1] - hip[1]
+    d = math.hypot(dx, dy)
+    h = math.sqrt(max(0.0, leg * leg - d * d / 4))
+    nx, ny = -dy / d, dx / d  # unit normal to hip->ankle
+    if (nx > 0) != forward:
+        nx, ny = -nx, -ny
+    return hip[0] + dx / 2 + h * nx, hip[1] + dy / 2 + h * ny
+
+
+def lunge(depth=0.0, lean=5):
+    """Side view, left foot in front. depth: how far the hip has come down (0 standing, ~0.15 bottom)."""
+    hip = (0.47, 0.45 + depth)
+    pts = {"left_hip": hip, "right_hip": (hip[0] - 0.01, hip[1]), "left_ankle": (0.57, 0.85), "right_ankle": (0.33, 0.85)}
+    pts["left_knee"] = _knee(hip, pts["left_ankle"], 0.21, True)
+    pts["right_knee"] = _knee(pts["right_hip"], pts["right_ankle"], 0.21, True)
+    pts["left_shoulder"] = (hip[0] + 0.25 * math.sin(math.radians(lean)), hip[1] - 0.25 * math.cos(math.radians(lean)))
+    pts["right_shoulder"] = (pts["left_shoulder"][0] - 0.01, pts["left_shoulder"][1])
+    return make(pts)
+
+
+def situp(rise=0, knee=80, side="left_"):
+    """Side view, lying on the back, knees up. rise: torso angle up from the floor."""
+    hip, an = (0.45, 0.75), (0.72, 0.75)
+    kn = _knee(hip, an, (0.27 / 2) / math.sin(math.radians(knee / 2)), True)
+    kn = (kn[0], 2 * hip[1] - kn[1]) if kn[1] > hip[1] else kn  # knees up, not through the floor
+    sh = (hip[0] - 0.25 * math.cos(math.radians(rise)), hip[1] - 0.25 * math.sin(math.radians(rise)))
+    return make({"shoulder": sh, "hip": hip, "knee": kn, "ankle": an}, side=side)
 
 
 def jumping_jack(arms=15, feet=1.0):
@@ -58,3 +90,47 @@ def jumping_jack(arms=15, feet=1.0):
         pts[side + "wrist"] = (sx + out * 0.25 * math.sin(a), 0.3 + 0.25 * math.cos(a))
         pts[side + "ankle"] = (0.5 + out * 0.1 * feet, 0.9)
     return make(pts)
+
+
+FPS = 9  # about what the board's pose model gives
+
+
+class Cam:
+    """Feeds frames at FPS to anything with on_frame(t, body), the way main.py does; keeps the reps it returns."""
+
+    def __init__(self, target):
+        self.target, self.t, self.reps = target, 0.0, []
+
+    def frame(self, body):
+        out = self.target.on_frame(self.t, body)
+        if "rep" in out:
+            self.reps.append(out["rep"])
+        self.t += 1 / FPS
+        return out
+
+    def hold(self, body, secs):
+        for _ in range(int(secs * FPS)):
+            self.frame(body)
+
+    def rep(self, pose, secs=2.2, drop=(), **bottom):
+        """One rep: each keyword goes (rest, bottom) and back to rest; frames in `drop` miss the body."""
+        n = int(secs * FPS)
+        for i in range(n):
+            p = math.sin(math.pi * i / n) ** 2
+            self.frame(None if i in drop else pose(**{k: a + (b - a) * p for k, (a, b) in bottom.items()}))
+        self.hold(pose(**{k: a for k, (a, _) in bottom.items()}), 0.8)
+
+    def squat(self, knee=85, lean=30, **kw):
+        self.rep(squat, thigh=(3, 90), knee=(178, knee), lean=(3, lean), **kw)
+
+    def pushup(self, elbow=85, body=178, **kw):
+        self.rep(pushup, elbow=(172, elbow), body=(178, body), **kw)
+
+    def lunge(self, depth=0.15, lean=10, **kw):
+        self.rep(lunge, depth=(0, depth), lean=(5, lean), **kw)
+
+    def situp(self, rise=70, knee=80, **kw):
+        self.rep(situp, rise=(0, rise), knee=(knee, knee), **kw)
+
+    def jumping_jack(self, arms=165, feet=2, **kw):
+        self.rep(jumping_jack, secs=1.2, arms=(15, arms), feet=(1, feet), **kw)
