@@ -178,7 +178,7 @@ ui.on_message('pose', p => {
   cx.clearRect(0, 0, cv.width, cv.height);
   if (p.pts) {
     cx.lineWidth = 4; cx.strokeStyle = p.seen ? '#4fb3e8' : '#ff7a1a';
-    for (const [a, b] of bones) { cx.beginPath(); cx.moveTo(p.pts[a][0] * cv.width, p.pts[a][1] * cv.height); cx.lineTo(p.pts[b][0] * cv.width, p.pts[b][1] * cv.height); cx.stroke(); }
+    for (const [a, b] of bones) if (p.pts[a][2] > .3 && p.pts[b][2] > .3) { cx.beginPath(); cx.moveTo(p.pts[a][0] * cv.width, p.pts[a][1] * cv.height); cx.lineTo(p.pts[b][0] * cv.width, p.pts[b][1] * cv.height); cx.stroke(); }
   }
   const hint = p.seen ? `Knee ${p.knee}°, lean ${p.lean}° · ${p.fps} fps on the board` : 'Step back: I need to see your hips, knees and ankles.';
   if ($('camMsg').textContent !== hint) $('camMsg').textContent = hint;

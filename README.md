@@ -19,7 +19,7 @@ Everything runs on the UNO Q. The phone is only a camera, and the web page only 
 
 - **Sketch:** reads the accelerometer at 50 Hz, sends it to Python over the Bridge, and draws the count. The bottom row is a depth bar that fills at the target depth.
 - **Python (`reps.py`):** tracks the angle between gravity now and gravity at the start position. A rep counts when that angle passes 45° and comes back under 20°. Reps that peak below 70° are marked **Go deeper**.
-- **Python (`posecam.py`):** the phone streams its camera to the board (`WebSocketCamera`, port 8080). MediaPipe Pose Full (`python/models/pose_landmarker_full.task`) finds the body in each frame and measures the knee bend and back lean.
+- **Python (`posecam.py`):** the phone streams its camera to the board (`WebSocketCamera`, port 8080). MoveNet SinglePose Lightning (`python/models/movenet_lightning_f16.tflite`, run with LiteRT) finds the body in each frame and measures the knee bend and back lean. (MediaPipe can't run here: its builds need a newer ARM CPU than the UNO Q's.)
 - **Python (`formcoach.py`):** while the camera watches, each sensor rep is judged by the camera (knee ≤ 100°, lean < 45°). After 8 good reps, **Train** learns your personal limits for depth, speed and wobble from the thigh sensor. Then the phone can go away: workout sets are scored by the sensor alone. Model, sets and notifications are saved in `data/formcoach.json`.
 - **Dashboard:** `/state`, `/reset`, `/coach`, `/train`, `/reject?i=`, `/coach/reset` through the web UI brick, plus `pose` and `camera_status` messages over its socket. The page has no external libraries, so it works offline.
 
@@ -27,4 +27,4 @@ Tune `DOWN_DEG`, `UP_DEG` and `TARGET_DEG` at the top of `python/reps.py` for ea
 
 ## Tests
 
-On a PC, run `python tests/test_reps.py`, `python tests/test_formcoach.py` and `python tests/test_posecam.py` (MediaPipe not needed).
+On a PC, run `python tests/test_reps.py`, `python tests/test_formcoach.py` and `python tests/test_posecam.py` (LiteRT not needed).

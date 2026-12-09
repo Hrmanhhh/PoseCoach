@@ -67,7 +67,7 @@ def welcome(_sid):
 camera.on_status_changed(on_camera)
 ui.on_connect(welcome)
 
-# ---- pose: MediaPipe Pose Full on the board, one frame at a time (the camera keeps only the newest)
+# ---- pose: MoveNet Lightning (LiteRT) on the board, one frame at a time (the camera keeps only the newest)
 judge = PoseJudge()
 stats = {"n": 0, "t0": time.monotonic(), "fps": 0.0}
 
